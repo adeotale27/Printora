@@ -1,0 +1,275 @@
+{
+  "project_name": "Printora",
+  "app_type": "hybrid_fullstack",
+  "archetype": "Organic Architectural Minimalism (Anti-AI Editorial Craft)",
+  "emotional_tone": "Refined, design-led, tactile, authentic, serene, trustworthy",
+  "target_audience": "Architects, interior stylists, design enthusiasts, and modern home decor collectors seeking tactile 3D-printed biopolymer objects",
+  "color_palette": {
+    "background_base": "#F7F4EE",
+    "surface_cream": "#EFE9DF",
+    "neutral_sand": "#D9CBB9",
+    "text_and_anchor_charcoal": "#242522",
+    "accent_muted_olive": "#7B8065",
+    "accent_olive_light": "#EDF0E6",
+    "surface_pure_white": "#FFFFFF",
+    "border_subtle": "#E5DED3",
+    "sidebar_charcoal": "#1E1F1D",
+    "sidebar_active_surface": "#2D2E2B",
+    "sale_badge_bg": "#7B8065",
+    "sale_badge_text": "#FFFFFF",
+    "status_pills": {
+      "new": { "bg": "#EAEFEB", "text": "#3D5A42", "border": "#CBDACF" },
+      "contacted": { "bg": "#EBF2F7", "text": "#2B5270", "border": "#C4D9E8" },
+      "in_discussion": { "bg": "#F7EFE6", "text": "#82501F", "border": "#E8D3BD" },
+      "confirmed": { "bg": "#E8F2EC", "text": "#1F6B3D", "border": "#BCE0C9" },
+      "closed": { "bg": "#F0EFEB", "text": "#5E5F5A", "border": "#DCD9D1" }
+    }
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Manrope, DM Sans, sans-serif",
+      "weights": ["font-light (300)", "font-normal (400)", "font-medium (500)", "font-semibold (600)", "font-bold (700)"],
+      "letter_spacing": "tracking-tight"
+    },
+    "hero_editorial_accent": {
+      "font_family": "Playfair Display, Cormorant Garamond, serif",
+      "style": "italic",
+      "usage": "Selected hero headline keywords like 'Designed digitally. Crafted layer by layer.'"
+    },
+    "body": {
+      "font_family": "Inter, sans-serif",
+      "sizes": {
+        "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-[1.1]",
+        "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight leading-[1.2]",
+        "h3": "text-xl sm:text-2xl font-medium",
+        "h4": "text-lg sm:text-xl font-medium",
+        "body_regular": "text-base leading-relaxed text-[#242522]/80",
+        "body_small": "text-sm leading-normal text-[#242522]/70",
+        "eyebrow_label": "text-xs uppercase tracking-[0.2em] font-medium text-[#7B8065]"
+      }
+    }
+  },
+  "layout_and_grids": {
+    "max_container_width": "max-w-[1440px]",
+    "global_horizontal_padding": "px-4 sm:px-6 lg:px-12",
+    "product_grid": {
+      "desktop": "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 lg:gap-8",
+      "tablet": "grid-cols-2 md:grid-cols-3 gap-6",
+      "mobile": "grid-cols-2 gap-4"
+    },
+    "bento_features_grid": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-6 lg:gap-8",
+    "admin_layout": {
+      "sidebar_width": "w-64 lg:w-72 shrink-0 bg-[#1E1F1D] text-[#EFE9DF]",
+      "main_content": "flex-1 bg-[#F7F4EE] min-h-screen p-4 sm:p-6 lg:p-10",
+      "mobile_drawer": "Responsive sheet/drawer for admin navigation on mobile screens"
+    }
+  },
+  "key_components": {
+    "header": {
+      "style": "Sticky crystal glass surface with backdrop blur",
+      "classes": "sticky top-0 z-40 bg-[#F7F4EE]/90 backdrop-blur-md border-b border-[#E5DED3]",
+      "elements": [
+        "Brand wordmark 'PRINTORA' with subtle geometric layer icon",
+        "Desktop Nav links: Catalogue, Categories, Our Process, Custom Commission, Sale",
+        "Currency Selector pill (INR ₹ base with live converted USD, EUR, GBP, AED)",
+        "Google Sign-In / User Profile trigger with Enquiry History badge",
+        "WhatsApp Direct Quick Connect icon",
+        "Admin Portal quick link with discrete lock icon"
+      ]
+    },
+    "hero_section": {
+      "style": "Asymmetric editorial split with generous breathing room",
+      "elements": [
+        "Eyebrow: '01 / THE DIGITALLY CRAFTED COLLECTION'",
+        "Headline: 'Designed digitally. Crafted layer by layer.' (Serif italic accent)",
+        "Subtext: 'Tactile home decor, sculptural lighting, and bespoke desk architecture 3D-printed with precision biopolymers.'",
+        "Primary CTA: 'Explore Collection' (#242522 background, white text, pill-shaped)",
+        "Secondary CTA: 'Our Story & Process' (1px border #242522, hover:bg-[#EFE9DF])",
+        "Hero Image: High-res architectural planter with natural warm lighting and shadow play"
+      ]
+    },
+    "category_strip": {
+      "style": "5 architectural image tiles with crisp typography and subtle image zoom",
+      "categories": [
+        { "name": "Planters & Vases", "tagline": "Ribbed & Fluted biopolymer vessels" },
+        { "name": "Ambient Lighting", "tagline": "Architectural desk & pendant lamps" },
+        { "name": "Desk Accessories", "tagline": "Geometric organizers & docks" },
+        { "name": "Kinetic Gadgets", "tagline": "Articulated mechanical ornaments" },
+        { "name": "Bespoke Commissions", "tagline": "Custom dimensional design" }
+      ]
+    },
+    "product_card": {
+      "structure": "Flat tactile container with 1px border #E5DED3, zero heavy drop shadows",
+      "container_classes": "group relative bg-[#FFFFFF] border border-[#E5DED3] rounded-lg overflow-hidden flex flex-col transition-all duration-300 hover:border-[#242522]/40 hover:-translate-y-0.5",
+      "elements": [
+        "Image aspect ratio: 4/5 or 1/1 with neutral cream backdrop",
+        "Badges overlay: Muted Olive 'SALE' pill badge with discount %, or 'NEW' minimal badge",
+        "Quick View / Gallery trigger",
+        "Title in Manrope medium, category/material eyebrow tag (e.g. 'Matte Sandstone PLA')",
+        "Pricing block: Active currency price, strikethrough original price, and 'Save 17%' olive tag",
+        "Action button: 'Order on WhatsApp' with WhatsApp icon, opening pre-filled dialog with product SKU and selected currency",
+        "Sign-in prompt state: If not signed in with Google, shows 'Sign in to view member pricing & instant WhatsApp order'"
+      ]
+    },
+    "product_detail_modal_and_page": {
+      "layout": "2-column split. Left: Vertical thumbnail strip (up to 5 images) + large preview with lightbox zoom. Right: Product story & order configurator.",
+      "spec_pills": [
+        { "label": "Layer Precision", "value": "0.16mm fine layer" },
+        { "label": "Print Time", "value": "14.5 hours" },
+        { "label": "Material", "value": "Organic Plant PLA" },
+        { "label": "Infill Density", "value": "22% Gyroid Internal" }
+      ],
+      "actions": [
+        "Currency switch awareness (realtime converted price)",
+        "Quantity stepper with +/- buttons",
+        "Direct 'Enquire via WhatsApp' button (pre-populating model name, SKU, price, quantity, custom notes)",
+        "Tabs: Detailed Narrative, Technical Specifications, Sustainable Care & Packaging"
+      ]
+    },
+    "whatsapp_enquiry_dialog": {
+      "description": "Custom Shadcn Dialog styled in warm ivory & charcoal",
+      "flow": "Customer enters name (pre-filled from Google), optional WhatsApp number, delivery pincode/country, and notes. Generates exact WhatsApp web/mobile link with formatted message: 'Hello Printora, I would like to order: [Product Name] (SKU: [SKU]) | Qty: [Qty] | Currency: [Currency] | Pincode: [Pincode]'. Automatically stores enquiry into backend database for admin pipeline tracking."
+    },
+    "sale_campaign_banner": {
+      "style": "Architectural ribbon with live countdown clock",
+      "elements": [
+        "Campaign title: 'The Spring Monolith Sale — Up to 35% Off Selected Pieces'",
+        "Live Countdown: Hours : Minutes : Seconds timer with soft sand containers",
+        "Filter trigger: 'Shop Sale Selection Only'"
+      ]
+    },
+    "admin_dashboard": {
+      "sidebar": {
+        "bg": "#1E1F1D",
+        "accent": "#7B8065",
+        "items": [
+          "Overview & Metrics",
+          "Products Manager",
+          "Categories",
+          "Enquiries Pipeline (Kanban & Table)",
+          "Customers",
+          "Sale Campaigns & Countdown",
+          "Coupons & Discounts",
+          "Content CMS (Hero, About, Process, Policies)",
+          "Settings (Brand, WhatsApp, Currencies, FX Rates, Taxes)",
+          "Audit Log",
+          "System Health & Releases"
+        ]
+      },
+      "product_editor": {
+        "tabs": ["Basic Info", "Images (Max 5, Cover Selector, Drag Reorder)", "Pricing & Discount", "Regional Currencies", "Specifications", "Inventory", "SEO & Metadata"]
+      },
+      "enquiry_pipeline": {
+        "views": ["Kanban Board", "Dense Table View"],
+        "statuses": ["New", "Contacted", "In Discussion", "Confirmed", "Closed"],
+        "actions": ["Direct WhatsApp reply link", "Change status", "Add internal notes", "Customer history log"]
+      }
+    }
+  },
+  "image_urls": {
+    "hero_primary": {
+      "url": "https://images.unsplash.com/photo-1730266398563-b722b4b68db9?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Minimalist white fluted twin vessels sitting together in soft studio light, ideal for hero editorial composition",
+      "placement": "Homepage Hero Image / Split Section Banner"
+    },
+    "category_planters_vases": {
+      "url": "https://images.pexels.com/photos/7674561/pexels-photo-7674561.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Aesthetic arrangement of ceramic and textured pots with stones and succulent",
+      "placement": "Category Tile: Planters & Vases"
+    },
+    "category_sculptural_decor": {
+      "url": "https://images.pexels.com/photos/5700552/pexels-photo-5700552.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Minimalist architectural vase casting sharp morning shadows on clean surface",
+      "placement": "Category Tile: Home Decor / Sculptural Objects"
+    },
+    "category_ambient_lighting": {
+      "url": "https://images.unsplash.com/photo-1636271667341-296a405de795?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Sleek sculptural architectural lamp on light wood surface",
+      "placement": "Category Tile: Ambient Lighting"
+    },
+    "category_lighting_warm": {
+      "url": "https://images.pexels.com/photos/38986380/pexels-photo-38986380.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Warm architectural wooden and geometric desk lamp casting ambient light",
+      "placement": "Product Showcase: Ambient Warm Lantern"
+    },
+    "category_desk_accessories": {
+      "url": "https://images.pexels.com/photos/7718708/pexels-photo-7718708.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Minimal tactile desk layout with clean geometric objects and stationery",
+      "placement": "Category Tile: Desk Accessories & Organizers"
+    },
+    "product_monolith_planter": {
+      "url": "https://images.unsplash.com/photo-1662452429855-26f43fbace07?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Fluted layered architectural planter with lush green foliage",
+      "placement": "Featured Product 1: The Monolith Ribbed Planter"
+    },
+    "product_aerovase_sculpture": {
+      "url": "https://images.unsplash.com/photo-1558745921-b0820953e8c1?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Crisp matte white architectural polymer vessel with clean geometric curves",
+      "placement": "Featured Product 2: The Hexaform Desk Vessel"
+    },
+    "auth_split_banner": {
+      "url": "https://images.unsplash.com/photo-1626426454516-282c892d3b65?crop=entropy&cs=srgb&fm=jpg&q=85",
+      "description": "Warm sunlight casting golden rays across architectural planter on wooden console",
+      "placement": "Google Sign-In split screen left imagery"
+    }
+  },
+  "visual_enhancers": {
+    "textures": "Subtle SVG noise overlay with 0.03 opacity over #F7F4EE to kill digital flatness",
+    "borders": "1px crisp solid borders in #E5DED3 for an architectural drafting blueprint feel",
+    "shadows": "Hard-banned heavy Gaussian blur shadows. Use delicate layered ambient shadows: shadow-[0_2px_12px_-4px_rgba(36,37,34,0.06)]",
+    "marquee": "Slow editorial ribbon using react-fast-marquee for brand values ('Layer-by-Layer Precision — Sustainable Bio-Polymers — Zero Waste Additive Craft — Engineered in India')",
+    "micro_interactions": "Framer Motion subtle scale transitions (scale: 1.01 on hover), button pill depress (scale: 0.98), smooth accordion for specs"
+  },
+  "testing_attributes_contract": {
+    "mandatory_data_testids": [
+      "navbar-container",
+      "navbar-brand-logo",
+      "navbar-currency-selector",
+      "navbar-google-signin-button",
+      "navbar-user-avatar",
+      "navbar-whatsapp-button",
+      "navbar-admin-link",
+      "hero-explore-collection-button",
+      "hero-our-story-button",
+      "category-tile-planters",
+      "category-tile-lighting",
+      "category-tile-desk",
+      "product-card-container",
+      "product-card-title",
+      "product-card-price",
+      "product-card-original-price",
+      "product-card-sale-badge",
+      "product-card-whatsapp-button",
+      "product-detail-modal",
+      "product-detail-qty-stepper",
+      "product-detail-whatsapp-enquiry-submit",
+      "currency-selector-option-inr",
+      "currency-selector-option-usd",
+      "currency-selector-option-eur",
+      "sale-countdown-timer",
+      "admin-sidebar",
+      "admin-nav-products",
+      "admin-nav-enquiries",
+      "admin-nav-campaigns",
+      "admin-nav-settings",
+      "admin-product-create-button",
+      "admin-product-tab-basic",
+      "admin-product-tab-images",
+      "admin-product-tab-pricing",
+      "admin-enquiry-status-select",
+      "admin-whatsapp-reply-button",
+      "google-signin-modal-submit"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "This is a JavaScript (.js / .jsx) project using React, Tailwind CSS, and Shadcn UI. Do NOT use TypeScript (.tsx) files.",
+    "Implement Google Sign-In with an authentic simulation modal / OAuth flow showing realistic user state (e.g. 'Aarav Sharma — aarav@example.com'), storing user session in localStorage so prices and WhatsApp enquiry are unlocked.",
+    "Currency display MUST support INR (base ₹), USD ($), EUR (€), GBP (£), AED (د.إ) with exchange rate calculations and clean decimal formatting.",
+    "WhatsApp Enquiry feature is the primary order mechanism (no cart/checkout). Clicking 'Order on WhatsApp' opens a refined modal summarizing item SKU, quantity, customer Google profile name, currency, and address notes, which opens WhatsApp with a cleanly encoded URI.",
+    "Keep the palette strictly within Warm Ivory (#F7F4EE), Soft Cream (#EFE9DF), Sand (#D9CBB9), Charcoal (#242522), and Muted Olive (#7B8065). Do NOT use generic blue, purple, or neon AI gradients.",
+    "Ensure every product card has responsive image loading with fallback to curated Unsplash/Pexels photos from the image_urls section.",
+    "Admin dashboard must be fully accessible and usable on mobile viewports using a responsive drawer / sheet component for the dark sidebar.",
+    "Include pre-seeded sample data with 12+ realistic 3D printed items (planters, vases, lamps, cable organizers, articulated dragons, custom dice towers) across categories.",
+    "Every interactive element and status indicator MUST have its designated data-testid attribute as defined in testing_attributes_contract."
+  ]
+}

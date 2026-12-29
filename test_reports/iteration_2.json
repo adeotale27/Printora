@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 2: tested the backend and the UI end to end on the public preview URL. Backend: 35/35 pytest pass (new suite test_iteration2_features.py has 13 tests, plus the existing e2e suite of 22). One real bug was found and fixed: PATCH /api/admin/products/{id}/quick returned 500 when the new price conflicted with the discount or compare-at price. UI (Playwright): demo customer Clerk password sign-in works (the OTP 424242 prompt appears and is accepted). /shop shows 8 products, each with 2-3 images, colour swatches and whole-rupee INR prices; hovering a card shows the second image. /product/twist-vase: thumbnails switch the image, colour buttons select, sale price, 'Save ₹1,000 (33%)' and 'Part of Winter Studio Sale' are shown. The enquiry dialog accepts the optional phone (non-digits stripped) and submits; it shows up in /account and in admin Enquiries with 'WhatsApp: +91 ...', and Reply links to wa.me/<customer digits>. /sale shows 7 discounted products and a live countdown. The /contact form submits; the message appears in admin Contact messages, and mark replied/closed persists. Admin: create a product with a colour picker (presets, custom 'Mint Green', remove a chip), which persists after reload and appears in the storefront API after publishing. Images: picking 6 files is blocked with a toast, 5 upload (5/5). Quick edit of price and stock saves and survives reload. Duplicate, then delete the duplicate: all 5 original images still return 200. Deleting a product that has an enquiry works: 200, storefront 404, the enquiry is kept. Campaign pause/resume/delete, coupon archive and journal delete all show success toasts with no crash. Activity-log restore of a content change brings the Pages & content form back to the old value without a reload. Mobile 390px: no horizontal scroll on shop/product/sale/contact/account/home; the menu toggle turns into a visible X close icon. Not tested: Google OAuth (as asked), Clerk sign-up.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PATCH /api/admin/products/{id}/quick", "issue": "FIXED by T1: a pydantic ValidationError raised inside the handler (price <= compare-at, or price below a fixed or sale-price discount) gave 500 Internal server error. It is now caught and returns 422 with a readable message (e.g. 'Compare-at (original) price must be greater than the base price'). The UI now shows that message as a toast."},
+      {"endpoint": "GET /api/admin/enquiries (admin enquiry panel)", "issue": "The customer sees a rounded ₹1,999, but the admin panel shows 'Canonical ₹1,999.20' because canonical_price.amount_minor = 199920 (base 2499 x 0.8 campaign, never rounded). Whole-rupee rounding only reaches the display layer, so admin totals and confirmed amounts can carry paise."},
+      {"endpoint": "contact messages / enquiries / coupons", "issue": "No delete endpoint for contact messages or enquiries, and coupon delete only archives. TEST_ records from testing stay in the DB and in admin lists and counts (6 TEST contact messages, 12 TEST enquiries, 3 archived TEST coupons)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Admin Products QuickNum", "issue": "After the server rejects a quick edit (422 toast), the input still shows the rejected value (e.g. 3500 while the DB keeps 2499) until a reload. useState(value) also never re-syncs when the list refetches (e.g. after an audit restore). Reset local state on error or when the value prop changes.", "selector": "[data-testid^='admin-quick-price-']", "priority": "LOW"},
+      {"component": "Admin People Reply button", "issue": "Reply is always shown. With no customer_phone, the href is https://wa.me/?text=... (no recipient). A local number entered without a country code (e.g. 98765 43210) makes an invalid wa.me number. Hide Reply when there are no digits, and/or add the default country code.", "selector": "[data-testid='admin-whatsapp-reply-button']", "priority": "LOW"},
+      {"component": "Admin Contact messages", "issue": "Mark replied/closed/new gives no success toast (only an error toast). Every other admin action shows one.", "selector": "[data-testid^='admin-contact-mark-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/product/twist-vase gallery", "issues": ["The 3rd Twist Vase image has a white vertical band on its right edge (in the image file itself). It is visible in the main gallery and the mobile thumbnail."]},
+      {"screen": "/sign-in", "issues": ["The copy says 'Sign in with Google to explore the full collection' while the card also offers email + password. Wording is slightly misleading."]},
+      {"screen": "Admin ColourPicker", "issues": ["Custom colour names (e.g. 'Mint Green') get the generic #CFC6B8 swatch on the storefront, because admin can't pick a hex for them.", "Colours are stored as a comma-joined string in the editor, so a custom name containing a comma is split into two colours.", "The picker sits under the 'Specifications' tab, which is hard to find. Consider Basic info or Inventory & variants."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_iteration2_features.py", "/app/backend/tests/test_printora_e2e_api.py", "/app/test_reports/pytest/iter2_all.xml"],
+  "action_items": [
+    "Review the T1 fix in routers/admin_catalog.py quick_edit (ValidationError -> 422)",
+    "Round canonical enquiry amounts the same way the storefront does, or show the admin the rounded display value as the primary figure",
+    "QuickNum: revert the input on failed save and sync it when props change",
+    "Hide the WhatsApp Reply button when there is no customer phone; normalise local numbers with the default country code",
+    "Optional: success toast for contact status changes; admin delete for contact messages and test enquiries; hex input for custom colours"
+  ],
+  "critical_code_review_comments": [
+    "admin_catalog.quick_edit built a ProductIn inside the handler without catching ValidationError, so it gave 500 (fixed). Check any other handler that builds a model by hand inside an endpoint.",
+    "_release_media checks whether another product still references the image before soft-deleting it, so duplicate and delete are now safe (verified). Also check snapshot/history restore of a deleted product: images released on delete can't be brought back.",
+    "client_ip now uses the right-most X-Forwarded-For value (spoofing fixed). Old tests that set a random XFF no longer get around the 10 logins per 15 min limit, so keep admin logins per run low."
+  ],
+  "updated_files": ["/app/backend/routers/admin_catalog.py", "/app/backend/tests/test_iteration2_features.py", "/app/backend/tests/test_printora_e2e_api.py (release version assertion relaxed to semver; the app is now 0.2.0)"],
+  "success_rate": {"backend": "100% (35/35 after fix; 1 real bug found and fixed)", "frontend": "95% (all requested flows work; minor UX issues listed)"},
+  "seed_data_creation": "None. Seeded products were not modified (the Twist Vase quick edit to 3500 was rejected with 422; the price is still 2499). The content hero headline was edited and then restored through the activity log. Every TEST_ product, the campaign and the article were deleted. The TEST coupon was archived.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_iteration2_features.py tests/test_printora_e2e_api.py -n 0. The admin login limit is per real IP (right-most XFF), 10 per 15 min. Each suite logs in once and the e2e suite logs in 2-3 times, so space out runs and browser logins. Clerk demo sign-in works in Playwright: fill input[name=identifier], click button.cl-formButtonPrimary, fill input[name=password], click again, then type 424242 into input[autocomplete=one-time-code]. Customer API: X-Test-Customer header + cookie printora_currency=INR. Media URL: /api/media/{id}/thumb|large. The storefront enquiry button testid is product-card-whatsapp-button; the submit inside the dialog is product-detail-whatsapp-enquiry-submit."
+}

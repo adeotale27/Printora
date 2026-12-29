@@ -1,0 +1,55 @@
+{
+  "summary": "Tested the backend and the admin UI end to end on the public preview URL. Backend: a new pytest suite at /app/backend/tests/test_printora_e2e_api.py has 22 tests and 20 pass. The 2 failures are real bugs. Admin UI with Playwright: login and error message, logout, the /admin redirect, dashboard counts, the products list (search, filter, publish, unpublish, duplicate, delete), creating a product, the Images tab with real PNG/JPEG uploads (N/5 counter, 6th upload blocked, fake image rejected, move arrows, set cover, alt text, replace, delete, still correct after reload), pricing preview cards for INR/USD/EUR/GBP/AED, History restore, categories (create with image, edit, reorder, delete blocked when the category has products, delete empty), journal (create with cover, publish, shows on public /journal and /journal/<slug>), content (hero headline, hero image, section toggle, privacy text shown on / and /privacy, restore from the activity log), settings (invalid values rejected, save survives reload), campaigns (preview, create shows active, pause, resume), the enquiry lifecycle (contacted with a note, confirmed with an amount, dashboard revenue went up, CSV export), customers, system health, releases (0.1.0 + commit SHA), and the admin mobile menu. Public pages /, /about, /contact, /journal, /privacy have no horizontal scroll and no broken images at 375, 768 and 1440px. The contact form works. /shop, /sale, /product/x and /account send signed-out visitors to /sign-in. The Clerk card renders; sign-in was not attempted. Google/Clerk sign-in was not tested, as the owner asked.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/admin/products/{pid}/duplicate + DELETE /api/admin/products/{copy_id} (also PUT images on the copy)", "issue": "Data loss. Duplicate copies the images array with the same media_ids. Deleting the copy (or removing an image from it) marks those shared media_assets as deleted, so the ORIGINAL product's images return 404 for good. Reproduced in the UI on 'TEST_ UI Lamp': duplicate, then delete the copy, and all 4 original images give 404.", "priority": "CRITICAL"},
+      {"endpoint": "core/security.py client_ip() used by rate_limit and the admin-login IP lockout", "issue": "The client IP is taken from the left-most X-Forwarded-For value, which the client controls. Sending any X-Forwarded-For header gets around the per-IP login rate limit (confirmed: after 'Too many requests', login worked again with a fake XFF) and the contact form limit. Use the right-most hop added by the trusted proxy or the ingress's real-IP header.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/enquiries (Idempotency-Key replay)", "issue": "When the same key is sent again, the stored enquiry comes back without whatsapp_url (same on the DuplicateKeyError path). EnquiryDialog only opens WhatsApp if whatsapp_url is present, so a retry or double submit opens nothing."},
+      {"endpoint": "GET /api/media/{id}/{size}", "issue": "The in-process LRU cache is not cleared when an image is soft-deleted. A deleted image that was cached still returns 200 until the process restarts."},
+      {"endpoint": "POST /api/admin/auth/login", "issue": "rate_limit('admin-login', 10, 900) counts successful logins too. A legitimate admin who logs in 10 times in 15 min gets 'Too many requests'. Also, anyone can lock the admin out for 15 min with 5 wrong passwords against the email (expected trade-off, but worth noting)."},
+      {"endpoint": "DELETE /api/admin/categories/{cid}, DELETE /api/admin/coupons/{cid}, PATCH /api/admin/customers/{uid}, DELETE campaigns/articles", "issue": "Return 200 for ids that do not exist (no 404)."},
+      {"endpoint": "POST /api/admin/categories/reorder", "issue": "Rewrites sort_order for every category (seeded 'Custom Designs' went from 5 to 6 after a test category was added and deleted). Harmless, but it changes seed data."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Activity log restore (Ops.jsx Audit)", "issue": "After 'Restore', the backend content is restored (checked via /api/public/site), but /admin/content still shows the old values for up to 60s because the ['admin','content'] / ['admin','settings'] queries are not invalidated. If the admin clicks Save there, the restore is silently undone.", "selector": "[data-testid^=admin-audit-restore-]", "priority": "MEDIUM"},
+      {"component": "Campaigns togglePause / Coupons Archive / Journal delete", "issue": "No try/catch, so failures are silent. The Archive button has no confirm and no data-testid.", "selector": "[data-testid^=admin-campaign-pause-]", "priority": "LOW"},
+      {"component": "Enquiry panel Reply button", "issue": "Links to https://wa.me/?text=..., which has no recipient number, so the owner has to pick the contact by hand. The customer's phone is never captured.", "selector": "[data-testid=admin-whatsapp-reply-button]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Product editor Pricing tab / Campaign and Coupon dialogs", "issues": ["Native browser datetime-local pickers are used instead of a shadcn Calendar/date-time picker."]},
+      {"screen": "Admin mobile menu (375px)", "issues": ["The close (X) button at the top right of the drawer is barely visible: a dark icon on the dark overlay edge."]},
+      {"screen": "Price formatting", "issues": ["Mixed formats: the struck-through original shows '₹1,999' while the sale price shows '₹1,699.15'; the enquiry panel shows 'Displayed ₹1,999' next to 'Canonical ₹1,999.00'."]},
+      {"screen": "Admin deletes", "issues": ["window.confirm() is used for image, category, article and campaign deletes instead of a styled AlertDialog."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_printora_e2e_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "CRITICAL: on duplicate, either copy the media (new assets) or do not soft-delete media_assets that are still referenced by another product (check references before setting is_deleted in delete_product / set_images / replace_image). Restore the images of affected products if possible (TEST_ UI Lamp only).",
+    "HIGH: fix client_ip() so a client-supplied X-Forwarded-For cannot get around rate limits (use the trusted proxy's hop or the real-IP header).",
+    "Return whatsapp_url on an idempotent enquiry replay (build it from the stored whatsapp_text).",
+    "Clear the media LRU cache entries when an asset is soft-deleted.",
+    "Invalidate the admin content/settings queries after an audit restore.",
+    "Do not count successful admin logins in the per-IP limiter.",
+    "Return 404 for deletes/updates of ids that do not exist; add error handling to togglePause and coupon archive."
+  ],
+  "critical_code_review_comments": [
+    "admin_catalog.duplicate shares media_ids; delete_product, set_images and replace_image mark media deleted without checking whether another product still uses it.",
+    "catalog.create_enquiry idempotent paths return clean(existing) without whatsapp_url.",
+    "media._LRU cache has no invalidation, so a deleted image can still be served.",
+    "set_status does not snapshot the product into history (publish/unpublish is not in the History tab; the audit log has it).",
+    "Image add/replace/reorder do not create product history versions."
+  ],
+  "updated_files": ["/app/backend/tests/test_printora_e2e_api.py"],
+  "success_rate": {"backend": "91% (20/22; both failures are real bugs)", "frontend": "~95% (all requested admin and public flows work; activity-log restore UI shows stale data)"},
+  "test_credentials": "Admin from /app/memory/test_credentials.md works. The customer test header X-Test-Customer works.",
+  "seed_data_creation": "Created and then removed: TEST_ categories, a TEST_ article, a TEST_ campaign, TEST coupons (archived; archive is a soft delete). Left behind (could not be deleted because enquiries exist): product 'TEST_ UI Lamp TEST-UID12D' (draft, images lost to the duplicate bug), 'TEST_ Vase TEST-*' (archived), test enquiries/customers QA TEST_t1agent and QA TEST_t1ui, and 2 contact messages (TEST_). Settings and content were restored to the originals (headline 'Designed digitally. Crafted layer by layer.', whatsapp +91 98765 43210, rounding none, 5 currencies). No seeded product was published; all 6 are still draft.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_printora_e2e_api.py -n 0 (pytest.ini adds xdist; use -n 0). The admin login limiter is 10 per IP per 15 min. The tests send a random X-Forwarded-For to avoid it, which only works because of the XFF bug; once that is fixed, space the logins out. In Playwright, add XFF only on **/api/** routes (a global extra header breaks loading Clerk JS). Test images are created with PIL in /tmp/ti.",
+  "rca of the issue": "Duplicate image loss: admin_catalog.duplicate() does {**p, ...}, which keeps p['images'] (the same media_id list). delete_product() then runs media_assets.update_many({id in images}, is_deleted=True), and read_image() filters on is_deleted False, so the original's images 404. Reproduce: create a product with images, duplicate it, delete the copy, and GET /api/media/<orig media>/large returns 404. Fix: copy the assets on duplicate, or count references before soft-deleting."
+}

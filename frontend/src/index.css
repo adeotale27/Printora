@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 33% 95%;
+    --foreground: 80 3% 14%;
+    --card: 0 0% 100%;
+    --card-foreground: 80 3% 14%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 80 3% 14%;
+    --primary: 80 3% 14%;
+    --primary-foreground: 40 33% 95%;
+    --secondary: 38 30% 91%;
+    --secondary-foreground: 80 3% 14%;
+    --muted: 38 30% 91%;
+    --muted-foreground: 80 3% 38%;
+    --accent: 38 30% 91%;
+    --accent-foreground: 80 3% 14%;
+    --destructive: 4 60% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 37 25% 86%;
+    --input: 37 25% 86%;
+    --ring: 69 12% 45%;
+    --radius: 0.375rem;
+  }
+  body {
+    @apply bg-ivory text-charcoal font-sans antialiased;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+  ::selection {
+    background: #d9cbb9;
+    color: #242522;
+  }
+  :focus-visible {
+    outline: 2px solid #7b8065;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .container-x { @apply mx-auto w-full max-w-[1440px] px-4 sm:px-6 lg:px-12; }
+  .eyebrow { @apply text-[11px] uppercase tracking-[0.22em] font-medium text-olive; }
+  .btn-dark { @apply inline-flex items-center justify-center gap-2 rounded-full bg-charcoal px-6 py-3 text-sm font-medium text-ivory transition-[background-color,transform] duration-200 hover:bg-black active:scale-[0.98] disabled:opacity-50; }
+  .btn-line { @apply inline-flex items-center justify-center gap-2 rounded-full border border-charcoal px-6 py-3 text-sm font-medium text-charcoal transition-colors duration-200 hover:bg-cream; }
+  .card-flat { @apply bg-white border border-line rounded-md; }
+  .admin-input { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm focus:border-olive focus:outline-none; }
+}
+
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+.fade-up { animation: fadeUp 0.7s ease both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}

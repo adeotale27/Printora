@@ -1,0 +1,98 @@
+import os
+import secrets
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
+from pydantic import BaseModel, EmailStr, Field
+
+from core.security import rate_limit
+from services import admin_auth, customer_auth
+
+router = APIRouter(prefix="/api")
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=200)
+
+
+class PasswordIn(BaseModel):
+    current_password: str = Field(max_length=200)
+    new_password: str = Field(min_length=12, max_length=200)
+
+
+@router.post("/admin/auth/login", dependencies=[Depends(rate_limit("admin-login", 30, 900))])
+async def admin_login(body: LoginIn, request: Request, response: Response):
+    return await admin_auth.login(body.email, body.password, request, response)
+
+
+@router.get("/admin/auth/me")
+async def admin_me(request: Request):
+    admin, sess = await admin_auth.current_session(request)
+    return {"admin": admin_auth.public_admin(admin), "csrf_token": sess["csrf"], "expires_at": sess["expires_at"].isoformat()}
+
+
+@router.post("/admin/auth/logout")
+async def admin_logout(request: Request, response: Response, _=Depends(admin_auth.require_admin)):
+    await admin_auth.logout(request, response)
+    return {"ok": True}
+
+
+@router.post("/admin/auth/logout-all")
+async def admin_logout_all(request: Request, response: Response, _=Depends(admin_auth.require_admin)):
+    await admin_auth.logout(request, response, everywhere=True)
+    return {"ok": True}
+
+
+@router.post("/admin/auth/password")
+async def admin_password(body: PasswordIn, request: Request, admin=Depends(admin_auth.require_admin)):
+    await admin_auth.change_password(admin["id"], body.current_password, body.new_password, request.state.admin_session["id"])
+    from services.audit import log_action
+    await log_action(admin, "password_changed", "admin", admin["id"])
+    return {"ok": True}
+
+
+# ---- customer auth ----
+@router.get("/auth/config")
+async def auth_config():
+    return {"provider": customer_auth.PROVIDER}
+
+
+@router.get("/auth/me")
+async def customer_me(user=Depends(customer_auth.require_customer)):
+    return customer_auth.public_user(user)
+
+
+@router.get("/auth/google/start")
+async def google_start():
+    if customer_auth.PROVIDER != "google":
+        raise HTTPException(404)
+    state = secrets.token_urlsafe(24)
+    resp = RedirectResponse(customer_auth.google_start_url(state), status_code=302)
+    resp.set_cookie("printora_oauth_state", state, httponly=True, secure=customer_auth.SECURE, samesite="lax", max_age=600, path="/api/auth")
+    return resp
+
+
+@router.get("/auth/google/callback")
+async def google_callback(request: Request, code: str = "", state: str = ""):
+    if customer_auth.PROVIDER != "google":
+        raise HTTPException(404)
+    expected = request.cookies.get("printora_oauth_state", "")
+    if not code or not state or not expected or not secrets.compare_digest(state, expected):
+        raise HTTPException(400, "Invalid OAuth state")
+    token = await customer_auth.google_finish(code)
+    resp = RedirectResponse(os.environ.get("FRONTEND_URL", "") + "/shop", status_code=302)
+    resp.set_cookie(customer_auth.COOKIE, token, httponly=True, secure=customer_auth.SECURE, samesite="lax",
+                    max_age=customer_auth.SESSION_DAYS * 86400, path="/api")
+    resp.delete_cookie("printora_oauth_state", path="/api/auth")
+    return resp
+
+
+@router.post("/auth/logout")
+async def customer_logout(request: Request, response: Response, _: dict = Body(default={})):
+    token = request.cookies.get(customer_auth.COOKIE)
+    if token:
+        from core.db import db
+        await db.customer_sessions.update_many({"token_hash": customer_auth._hash(token)}, {"$set": {"revoked": True}})
+    response.delete_cookie(customer_auth.COOKIE, path="/api")
+    return {"ok": True}

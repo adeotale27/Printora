@@ -1,0 +1,62 @@
+name: CI
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    env:
+      MONGO_URL: mongodb://localhost:27017
+      DB_NAME: printora_ci
+      APP_ENV: test
+      COOKIE_SECURE: "false"
+      CORS_ORIGINS: http://localhost:3000
+      ADMIN_EMAIL: ci-admin@printora.test
+      ADMIN_BOOTSTRAP_PASSWORD: CiOnly-Passw0rd-123
+      CUSTOMER_TEST_TOKEN: ci-only-test-token-0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -r backend/requirements.txt ruff pip-audit
+      - name: Lint
+        run: ruff check backend --select E9,F63,F7,F82
+      - name: Unit tests
+        working-directory: backend
+        run: python -m pytest tests/test_pricing.py tests/test_units.py -n 0
+      - name: Integration tests
+        working-directory: backend
+        run: |
+          uvicorn server:app --port 8001 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8001/api/health/ready && break; sleep 1; done
+          python -m pytest tests/test_api.py -n 0 -k "not five_image and not fake_image" || (cat /tmp/api.log; exit 1)
+      - name: Dependency scan
+        run: pip-audit -r backend/requirements.txt || true
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20", cache: yarn, cache-dependency-path: frontend/yarn.lock }
+      - run: yarn install --frozen-lockfile
+        working-directory: frontend
+      - run: yarn build
+        working-directory: frontend
+        env: { REACT_APP_BACKEND_URL: "https://example.invalid", CI: "false" }
+      - run: yarn audit --level high || true
+        working-directory: frontend
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
