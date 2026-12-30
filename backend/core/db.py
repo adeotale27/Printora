@@ -155,6 +155,7 @@ INDEXES: dict[str, list[IndexModel]] = {
     "articles": [_ix([("id", A)], "id", unique=True), _ix([("slug", A)], "slug", unique=True),
                  _ix([("published", A), ("published_at", D)], "published")],
     "contact_messages": [_ix([("created_at", D)], "created_desc")],
+    "custom_print_requests": [_ix([("id", A)], "id", unique=True), _ix([("status", A), ("created_at", D)], "status_created")],
 }
 
 

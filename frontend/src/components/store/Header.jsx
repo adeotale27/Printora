@@ -34,13 +34,13 @@ export const CurrencySelector = () => {
   );
 };
 
-const links = [["/", "Home"], ["/shop", "Shop"], ["/sale", "Sale"], ["/journal", "Journal"], ["/about", "About"], ["/contact", "Contact"]];
+const links = [["/", "Home"], ["/shop", "Shop"], ["/sale", "Sale"], ["/journal", "Journal"], ["/request-a-print", "Custom print"], ["/about", "About"], ["/contact", "Contact"]];
 
 export const Header = () => {
   const [open, setOpen] = useState(false);
   const { ready, signedIn, provider, user } = useCustomer();
   const nav = (cls) => links.map(([to, label]) => (
-    <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)} data-testid={`nav-${label.toLowerCase()}`}
+    <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)} data-testid={`nav-${label.toLowerCase().replace(/\s+/g, "-")}`}
       className={({ isActive }) => `${cls} ${isActive ? "text-charcoal" : "text-charcoal/60 hover:text-charcoal"} transition-colors`}>{label}</NavLink>
   ));
   return (

@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 
 import psutil
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr, Field, model_validator
 from pymongo.errors import DuplicateKeyError
@@ -17,6 +17,7 @@ from core.db import db, db_snapshot, ping
 from core.observability import metrics
 from core.util import clean, new_id, now, plain, reject_operators, safe_regex, slugify
 from services import fx, settings as settings_svc
+from services import media
 from services.admin_auth import require_admin
 from services.audit import log_action
 from services.catalog import categories_map
@@ -262,6 +263,69 @@ async def contact_status(mid: str, body: ContactStatus, admin=Depends(require_ad
 @router.get("/contact-messages", dependencies=ADMIN)
 async def contact_messages():
     return clean(await db.contact_messages.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200))
+
+
+CUSTOM_PRINT_STATUSES = ("new", "reviewing", "quoted", "accepted", "closed")
+
+
+@router.get("/custom-print-requests", dependencies=ADMIN)
+async def custom_print_requests(
+    q: str = "",
+    status: str = "",
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+):
+    query: dict[str, Any] = {}
+    if status in CUSTOM_PRINT_STATUSES:
+        query["status"] = status
+    if q:
+        query["$or"] = [
+            {"reference": safe_regex(q)},
+            {"object_name": safe_regex(q)},
+            {"customer_name": safe_regex(q)},
+            {"customer_email": safe_regex(q)},
+        ]
+    total = await db.custom_print_requests.count_documents(query)
+    docs = await db.custom_print_requests.find(query, {"_id": 0}).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
+    counts = {value: await db.custom_print_requests.count_documents({"status": value}) for value in CUSTOM_PRINT_STATUSES}
+    return clean({"items": docs, "total": total, "page": page, "pages": max(1, -(-total // page_size)), "counts": counts})
+
+
+class CustomPrintRequestUpdate(BaseModel):
+    status: Literal[CUSTOM_PRINT_STATUSES] | None = None
+    note: str | None = Field(None, max_length=2000)
+
+
+@router.patch("/custom-print-requests/{request_id}")
+async def update_custom_print_request(request_id: str, body: CustomPrintRequestUpdate, admin=Depends(require_admin)):
+    request_doc = await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0})
+    if not request_doc:
+        raise HTTPException(404, "Custom print request not found")
+    update: dict[str, Any] = {"updated_at": now()}
+    push = {}
+    if body.status:
+        update["status"] = body.status
+    if body.note:
+        push["notes"] = {"id": new_id(), "text": plain(body.note, 2000), "by": admin["email"], "at": now()}
+    operation = {"$set": update} | ({"$push": push} if push else {})
+    await db.custom_print_requests.update_one({"id": request_id}, operation)
+    await log_action(admin, "custom_print_request.update", "custom_print_request", request_id,
+                     {"status": request_doc["status"]}, {key: value for key, value in update.items() if key != "updated_at"} | push)
+    return clean(await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0}))
+
+
+@router.get("/custom-print-requests/{request_id}/images/{asset_id}/{size}")
+async def custom_print_request_image(request_id: str, asset_id: str, size: str, admin=Depends(require_admin)):
+    if size not in media.SIZES:
+        raise HTTPException(404, "Image not found")
+    request_doc = await db.custom_print_requests.find_one(
+        {"id": request_id, "reference_media_ids": asset_id}, {"_id": 1}
+    )
+    if not request_doc:
+        raise HTTPException(404, "Image not found")
+    data = await media.read_image(asset_id, size, allow_custom_request=True)
+    return Response(content=data, media_type="image/webp",
+                    headers={"Cache-Control": "private, max-age=60", "Content-Security-Policy": "default-src 'none'"})
 
 
 # ---------------- customers ----------------

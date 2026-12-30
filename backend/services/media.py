@@ -91,18 +91,22 @@ class _LRU:
 cache = _LRU()
 
 
-async def read_image(asset_id: str, size: str) -> bytes:
+async def read_image(asset_id: str, size: str, allow_custom_request: bool = False) -> bytes:
     key = f"{asset_id}:{size}"
-    hit = cache.get(key)
-    if hit:
-        return hit
-    doc = await db.media_assets.find_one({"id": asset_id, "is_deleted": False}, {"_id": 0, "paths": 1})
+    if not allow_custom_request:
+        hit = cache.get(key)
+        if hit:
+            return hit
+    doc = await db.media_assets.find_one({"id": asset_id, "is_deleted": False}, {"_id": 0, "paths": 1, "purpose": 1})
     if not doc or size not in doc["paths"]:
+        raise HTTPException(404, "Image not found")
+    if doc.get("purpose") == "custom-request" and not allow_custom_request:
         raise HTTPException(404, "Image not found")
     try:
         data, _ = await run_in_threadpool(get_object, doc["paths"][size])
     except StorageError as exc:
         metrics.events["storage_failure"] += 1
         raise HTTPException(404 if exc.status == 404 else 502, str(exc))
-    cache.put(key, data)
+    if not allow_custom_request:
+        cache.put(key, data)
     return data

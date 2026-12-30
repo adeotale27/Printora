@@ -11,12 +11,14 @@ import ProductDetail from "@/pages/store/ProductDetail";
 import Sale from "@/pages/store/Sale";
 import { About, Contact, Policy, Account, Journal, Article } from "@/pages/store/Pages";
 import { SignInPage, SignUpPage } from "@/pages/store/SignIn";
+import CustomPrintRequest from "@/pages/store/CustomPrintRequest";
 import AdminLayout from "@/components/admin/AdminLayout";
 import AdminLogin from "@/pages/admin/Login";
 import Dashboard from "@/pages/admin/Dashboard";
 import Products from "@/pages/admin/Products";
 import ProductEditor from "@/pages/admin/ProductEditor";
 import { Categories, Enquiries, Customers } from "@/pages/admin/People";
+import CustomPrintRequests from "@/pages/admin/CustomPrintRequests";
 import { Campaigns, Coupons } from "@/pages/admin/Promotions";
 import { Journal as AdminJournal, Content, Settings } from "@/pages/admin/Site";
 import { Audit, System, Releases } from "@/pages/admin/Ops";
@@ -39,6 +41,7 @@ function App() {
           <Route index element={<Home />} />
           <Route path="about" element={<About />} />
           <Route path="contact" element={<Contact />} />
+          <Route path="request-a-print" element={<CustomPrintRequest />} />
           <Route path="privacy" element={<Policy kind="privacy" />} />
           <Route path="terms" element={<Policy kind="terms" />} />
           <Route path="journal" element={<Journal />} />
@@ -58,6 +61,7 @@ function App() {
           <Route path="products/:id" element={<ProductEditor />} />
           <Route path="categories" element={<Categories />} />
           <Route path="enquiries" element={<Enquiries />} />
+          <Route path="custom-requests" element={<CustomPrintRequests />} />
           <Route path="customers" element={<Customers />} />
           <Route path="campaigns" element={<Campaigns />} />
           <Route path="coupons" element={<Coupons />} />

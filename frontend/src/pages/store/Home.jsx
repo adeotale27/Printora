@@ -40,6 +40,7 @@ export default function Home() {
             <p className="max-w-md text-base leading-relaxed text-charcoal/70">{hero.subtext}</p>
             <div className="flex flex-wrap gap-3">
               <Link to="/shop" className="btn-dark" data-testid="hero-explore-collection-button">{hero.cta_label || "Explore Collection"} <ArrowRight className="h-4 w-4" /></Link>
+              <Link to="/request-a-print" className="btn-line" data-testid="hero-custom-print-button">Request a print <ArrowRight className="h-4 w-4" /></Link>
               <Link to="/about" className="btn-line" data-testid="hero-our-story-button">Our Story</Link>
             </div>
           </div>

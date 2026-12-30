@@ -1,5 +1,7 @@
 """Public (anonymous) endpoints: brand, content, home teaser (no prices), journal, contact, health, images."""
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+import math
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, EmailStr, Field
 
 from core.db import db, ping
@@ -96,6 +98,103 @@ async def contact(body: ContactIn):
            "status": "new", "created_at": now()}
     await db.contact_messages.insert_one(doc)
     return {"ok": True, "id": doc["id"]}
+
+
+CUSTOM_PRINT_MATERIALS = {"PLA", "PETG", "ABS", "TPU", "Resin", "Not sure"}
+CUSTOM_PRINT_FINISHES = {"Matte", "Smooth", "Gloss", "Not sure"}
+CUSTOM_PRINT_TIMELINES = {"Flexible", "Within 2 weeks", "Within a month", "No rush"}
+CUSTOM_PRINT_BUDGETS = {"Not sure", "Under ₹1,000", "₹1,000–₹3,000", "₹3,000–₹10,000", "₹10,000+"}
+CUSTOM_PRINT_MAX_IMAGES = 3
+CUSTOM_PRINT_MAX_UPLOAD_BYTES = 3_800_000
+
+
+@router.post("/public/custom-print-requests", dependencies=[Depends(rate_limit("custom-print-request", 3, 3600))])
+async def custom_print_request(
+    name: str = Form(min_length=1, max_length=120),
+    email: EmailStr = Form(...),
+    phone: str = Form("", max_length=40),
+    location: str = Form("", max_length=120),
+    object_name: str = Form(min_length=1, max_length=120),
+    intended_use: str = Form("", max_length=500),
+    constraints: str = Form("", max_length=500),
+    description: str = Form(min_length=10, max_length=3000),
+    quantity: int = Form(1),
+    width_mm: float | None = Form(None),
+    height_mm: float | None = Form(None),
+    depth_mm: float | None = Form(None),
+    dimensions_flexible: bool = Form(False),
+    material: str = Form("Not sure"),
+    colors: str = Form("", max_length=300),
+    custom_color: str = Form("", max_length=80),
+    finish: str = Form("Not sure"),
+    timeline: str = Form("Flexible"),
+    budget: str = Form("Not sure"),
+    reference_images: list[UploadFile] | None = File(None),
+):
+    images = reference_images or []
+    if len(images) > CUSTOM_PRINT_MAX_IMAGES:
+        raise HTTPException(422, f"Upload up to {CUSTOM_PRINT_MAX_IMAGES} reference images")
+    total_upload_bytes = sum(image.size or 0 for image in images)
+    if total_upload_bytes > CUSTOM_PRINT_MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Reference images must total no more than 3.8 MB")
+    if not 1 <= quantity <= 50:
+        raise HTTPException(422, "Quantity must be between 1 and 50")
+    dimensions = (width_mm, height_mm, depth_mm)
+    if not dimensions_flexible:
+        if any(value is None or not math.isfinite(value) or value <= 0 or value > 2000 for value in dimensions):
+            raise HTTPException(422, "Enter all three dimensions between 0 and 2,000 mm, or choose that you are unsure")
+    if material not in CUSTOM_PRINT_MATERIALS or finish not in CUSTOM_PRINT_FINISHES:
+        raise HTTPException(422, "Choose a valid material and finish")
+    if timeline not in CUSTOM_PRINT_TIMELINES or budget not in CUSTOM_PRINT_BUDGETS:
+        raise HTTPException(422, "Choose a valid timeline and budget")
+    customer_name = plain(name, 120)
+    requested_object = plain(object_name, 120)
+    object_description = plain(description, 3000)
+    if not customer_name or not requested_object or len(object_description) < 10:
+        raise HTTPException(422, "Add your name, an object name and at least 10 characters describing your idea")
+    raw_colors = [value.strip() for value in colors.split(",") if value.strip()]
+    if len(raw_colors) > 5:
+        raise HTTPException(422, "Choose up to five colours")
+    color_choices = [plain(value, 40) for value in raw_colors]
+    media_ids = []
+    for image in images:
+        stored = await media.store_image(image, {"email": str(email)}, "custom-request", alt=requested_object)
+        media_ids.append(stored["id"])
+
+    request_id = new_id()
+    created = now()
+    doc = {
+        "id": request_id,
+        "reference": f"CP-{request_id[-8:].upper()}",
+        "customer_name": customer_name,
+        "customer_email": str(email),
+        "customer_phone": plain(phone, 40),
+        "location": plain(location, 120),
+        "object_name": requested_object,
+        "intended_use": plain(intended_use, 500),
+        "constraints": plain(constraints, 500),
+        "description": object_description,
+        "quantity": quantity,
+        "dimensions_mm": {
+            "width": width_mm if not dimensions_flexible else None,
+            "height": height_mm if not dimensions_flexible else None,
+            "depth": depth_mm if not dimensions_flexible else None,
+            "flexible": dimensions_flexible,
+        },
+        "material": material,
+        "colors": color_choices,
+        "custom_color": plain(custom_color, 80),
+        "finish": finish,
+        "timeline": timeline,
+        "budget": budget,
+        "reference_media_ids": media_ids,
+        "status": "new",
+        "notes": [],
+        "created_at": created,
+        "updated_at": created,
+    }
+    await db.custom_print_requests.insert_one(doc)
+    return {"ok": True, "id": request_id, "reference": doc["reference"]}
 
 
 @router.get("/media/{asset_id}/{size}")

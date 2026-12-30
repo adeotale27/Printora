@@ -11,7 +11,7 @@ const Footer = () => {
       <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 text-ivory"><Logo /><p className="max-w-xs text-sm text-ivory/60">{content.footer?.text}</p></div>
         <div className="space-y-2 text-sm"><p className="eyebrow text-sand">Shop</p>
-          {[["/shop", "Collection"], ["/sale", "Sale"], ["/journal", "Journal"]].map(([to, l]) => <Link key={to} to={to} className="block hover:text-white">{l}</Link>)}</div>
+          {[["/shop", "Collection"], ["/sale", "Sale"], ["/journal", "Journal"], ["/request-a-print", "Request a print"]].map(([to, l]) => <Link key={to} to={to} className="block hover:text-white">{l}</Link>)}</div>
         <div className="space-y-2 text-sm"><p className="eyebrow text-sand">Studio</p>
           {[["/about", "About"], ["/contact", "Contact"], ["/privacy", "Privacy Policy"], ["/terms", "Terms"]].map(([to, l]) => <Link key={to} to={to} className="block hover:text-white">{l}</Link>)}</div>
         <div className="space-y-2 text-sm"><p className="eyebrow text-sand">Get in touch</p>

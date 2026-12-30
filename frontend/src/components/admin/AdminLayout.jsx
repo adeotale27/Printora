@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Package, Tags, Users, MessageSquare, Percent, Ticket, BookOpen, FileText, Settings, History, Activity, Rocket, LogOut, Menu } from "lucide-react";
+import { LayoutDashboard, Package, Tags, Users, MessageSquare, ClipboardList, Percent, Ticket, BookOpen, FileText, Settings, History, Activity, Rocket, LogOut, Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { adminApi } from "@/lib/api";
 import { useAdmin } from "@/lib/adminAuth";
 
 const NAV = [
   ["", "Dashboard", LayoutDashboard, "dashboard"], ["products", "Products", Package, "products"], ["categories", "Categories", Tags, "categories"],
-  ["enquiries", "Enquiries", MessageSquare, "enquiries"], ["customers", "Customers", Users, "customers"], ["campaigns", "Sale campaigns", Percent, "campaigns"],
+  ["enquiries", "Enquiries", MessageSquare, "enquiries"], ["custom-requests", "Custom print requests", ClipboardList, "custom-requests"], ["customers", "Customers", Users, "customers"], ["campaigns", "Sale campaigns", Percent, "campaigns"],
   ["coupons", "Coupons", Ticket, "coupons"], ["journal", "Journal", BookOpen, "journal"], ["content", "Pages & content", FileText, "content"],
   ["settings", "Settings", Settings, "settings"], ["audit", "Activity log", History, "audit"], ["system", "System health", Activity, "system"],
   ["releases", "Versions & deploys", Rocket, "releases"],
