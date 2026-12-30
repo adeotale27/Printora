@@ -92,11 +92,11 @@ function EmailRegisterForm({ refreshCustomer, redirectTo }) {
         <input required type="email" maxLength={254} autoComplete="email" className="admin-input mt-1" value={form.email} onChange={update("email")} data-testid="email-signup-email" />
       </label>
       <label className="block text-sm">Create password
-        <input required type="password" minLength={12} maxLength={200} autoComplete="new-password" className="admin-input mt-1" value={form.password} onChange={update("password")} data-testid="email-signup-password" />
+        <input required type="password" minLength={8} maxLength={200} autoComplete="new-password" className="admin-input mt-1" value={form.password} onChange={update("password")} data-testid="email-signup-password" />
       </label>
-      <p className="text-xs leading-relaxed text-charcoal/55">Use at least 12 characters with uppercase and lowercase letters and a number. Your password is securely hashed before it is saved.</p>
+      <p className="text-xs leading-relaxed text-charcoal/55">Use at least 8 characters with uppercase and lowercase letters and a number. Your password is securely hashed before it is saved.</p>
       <label className="block text-sm">Confirm password
-        <input required type="password" minLength={12} maxLength={200} autoComplete="new-password" className="admin-input mt-1" value={form.confirm} onChange={update("confirm")} data-testid="email-signup-confirm" />
+        <input required type="password" minLength={8} maxLength={200} autoComplete="new-password" className="admin-input mt-1" value={form.confirm} onChange={update("confirm")} data-testid="email-signup-confirm" />
       </label>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       <button disabled={busy} className="btn-dark w-full justify-center disabled:opacity-60" data-testid="email-signup-submit">{busy ? "Creating account…" : "Create account with email"}</button>

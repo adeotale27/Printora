@@ -31,7 +31,7 @@ class AdminRecoveryIn(BaseModel):
 class CustomerEmailRegisterIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     email: EmailStr
-    password: str = Field(min_length=12, max_length=200)
+    password: str = Field(min_length=8, max_length=200)
 
 
 class CustomerEmailLoginIn(BaseModel):

@@ -153,10 +153,18 @@ def test_email_login_rejects_wrong_password_and_existing_provider_email(auth_db)
 def test_email_registration_enforces_password_strength(auth_db):
     with pytest.raises(HTTPException) as error:
         asyncio.run(customer_auth.register_email(
-            "Alex Customer", "alex@example.com", "weakpassword", fake_request(), FakeResponse(),
+            "Alex Customer", "alex@example.com", "Pass12a", fake_request(), FakeResponse(),
         ))
 
     assert error.value.status_code == 422
+
+
+def test_email_registration_accepts_eight_character_password(auth_db):
+    profile = asyncio.run(customer_auth.register_email(
+        "Alex Customer", "alex@example.com", "Pass123a", fake_request(), FakeResponse(),
+    ))
+
+    assert profile["email"] == "alex@example.com"
 
 
 def test_google_identity_reuses_matching_email_customer(auth_db):

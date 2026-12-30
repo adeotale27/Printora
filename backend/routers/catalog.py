@@ -1,4 +1,5 @@
 """Public catalogue browsing and authenticated customer enquiry/account endpoints."""
+import asyncio
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -21,12 +22,17 @@ SORTS = ("featured", "newest", "price_asc", "price_desc", "bestselling")
 @router.get("/catalog/facets")
 async def facets():
     pub = {"status": "published"}
-    cats = await categories_map()
+    cats, materials, colours, bestselling = await asyncio.gather(
+        categories_map(),
+        db.products.distinct("material", pub),
+        db.products.distinct("colours", pub),
+        db.products.count_documents({**pub, "sales_count": {"$gt": 0}}),
+    )
     return {"categories": sorted([{"id": c["id"], "name": c["name"], "slug": c["slug"]} for c in cats.values() if c.get("active", True)],
                                  key=lambda c: cats[c["id"]].get("sort_order", 0)),
-            "materials": sorted(x for x in await db.products.distinct("material", pub) if x),
-            "colours": sorted(x for x in await db.products.distinct("colours", pub) if x),
-            "bestselling_available": await db.products.count_documents({**pub, "sales_count": {"$gt": 0}}) > 0}
+            "materials": sorted(x for x in materials if x),
+            "colours": sorted(x for x in colours if x),
+            "bestselling_available": bestselling > 0}
 
 
 @router.get("/catalog/products")
@@ -35,7 +41,7 @@ async def products(request: Request, user=Depends(optional_customer), q: str = "
                    featured: bool = False, new_arrival: bool = False,
                    min_price: float | None = Query(None, ge=0), max_price: float | None = Query(None, ge=0),
                    sort: Literal[SORTS] = "featured", page: int = Query(1, ge=1, le=500), page_size: int = Query(12, ge=1, le=48)):
-    cats = await categories_map()
+    cats, ctx = await asyncio.gather(categories_map(), price_context(request, user))
     filt: dict = {"status": "published"}
     if q:
         filt["$or"] = [{"name": safe_regex(q)}, {"sku": safe_regex(q)}, {"tags": safe_regex(q)}, {"short_description": safe_regex(q)}]
@@ -51,7 +57,6 @@ async def products(request: Request, user=Depends(optional_customer), q: str = "
     if new_arrival:
         filt["new_arrival"] = True
     docs = await db.products.find(filt, {"_id": 0}).max_time_ms(QUERY_MAX_MS).limit(1000).to_list(1000)
-    ctx = await price_context(request, user)
     items = [card(p, cats, ctx) | {"_created": p.get("created_at"), "_sales": p.get("sales_count", 0)} for p in docs]
     unit = 10 ** CURRENCIES.get(ctx.currency, ("", 2))[1]
     if availability:
@@ -78,10 +83,12 @@ async def product(slug: str, request: Request, user=Depends(optional_customer)):
     p = await db.products.find_one({"slug": slug[:120], "status": "published"}, {"_id": 0})
     if not p:
         raise HTTPException(404, "Product not found")
-    cats = await categories_map()
-    ctx = await price_context(request, user)
-    related = await db.products.find({"status": "published", "category_id": p.get("category_id"), "id": {"$ne": p["id"]}},
-                                     {"_id": 0}).limit(4).to_list(4)
+    cats, ctx, related = await asyncio.gather(
+        categories_map(),
+        price_context(request, user),
+        db.products.find({"status": "published", "category_id": p.get("category_id"), "id": {"$ne": p["id"]}},
+                         {"_id": 0}).limit(4).to_list(4),
+    )
     out = detail(p, cats, ctx)
     out["related"] = clean([card(r, cats, ctx) for r in related])
     return out
@@ -89,9 +96,11 @@ async def product(slug: str, request: Request, user=Depends(optional_customer)):
 
 @router.get("/catalog/sale")
 async def sale(request: Request, user=Depends(optional_customer)):
-    cats = await categories_map()
-    ctx = await price_context(request, user)
-    docs = await db.products.find({"status": "published"}, {"_id": 0}).limit(1000).to_list(1000)
+    cats, ctx, docs = await asyncio.gather(
+        categories_map(),
+        price_context(request, user),
+        db.products.find({"status": "published"}, {"_id": 0}).limit(1000).to_list(1000),
+    )
     items = [c for c in (card(p, cats, ctx) for p in docs) if c["price"]["is_discounted"]]
     camps = [{k: c.get(k) for k in ("id", "name", "description", "banner_media_id", "cta_label", "ends_at")} for c in ctx.campaigns]
     return clean({"items": items, "campaigns": camps, "currency": ctx.currency})

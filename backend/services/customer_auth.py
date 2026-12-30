@@ -44,8 +44,8 @@ def public_user(u: dict) -> dict:
 
 
 def validate_email_password(password: str) -> None:
-    if len(password) < 12 or password.lower() == password or password.upper() == password or not any(c.isdigit() for c in password):
-        raise HTTPException(422, "Password must be 12+ characters with upper, lower case letters and a digit")
+    if len(password) < 8 or password.lower() == password or password.upper() == password or not any(c.isdigit() for c in password):
+        raise HTTPException(422, "Password must be 8+ characters with upper, lower case letters and a digit")
 
 
 async def _create_customer_session(user: dict, request: Request, response: Response) -> None:

@@ -1,4 +1,5 @@
 """Public (anonymous) endpoints: brand, content, home catalogue, journal, contact, health and images."""
+import asyncio
 import math
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -8,7 +9,7 @@ from core.db import db, ping
 from core.security import rate_limit
 from core.util import clean, new_id, now, plain
 from services import media
-from services.catalog import CURRENCY_COOKIE, active_campaigns, card, categories_map, price_context, resolve_currency
+from services.catalog import CURRENCY_COOKIE, card, categories_map, price_context, resolve_currency
 from services.customer_auth import SECURE
 from services.pricing import CURRENCIES
 from services.settings import get_content, get_settings
@@ -35,9 +36,9 @@ async def ready(response: Response):
 
 @router.get("/public/site")
 async def site(request: Request):
-    s = await get_settings()
+    s, content = await asyncio.gather(get_settings(), get_content())
     cur, country, source = await resolve_currency(request, s)
-    return {"settings": {k: s.get(k) for k in PUBLIC_SETTINGS}, "content": await get_content(),
+    return {"settings": {k: s.get(k) for k in PUBLIC_SETTINGS}, "content": content,
             "currency": {"code": cur, "symbol": CURRENCIES[cur][0], "source": source, "country": country,
                          "options": [{"code": c, "symbol": CURRENCIES[c][0]} for c in s["supported_currencies"] if c in CURRENCIES]}}
 
@@ -57,15 +58,17 @@ async def set_currency(body: CurrencyIn, response: Response):
 
 @router.get("/public/home")
 async def home(request: Request):
-    cats = await categories_map()
-    ctx = await price_context(request)
     pub = {"status": "published"}
-    featured = await db.products.find({**pub, "featured": True}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8)
-    new = await db.products.find({**pub, "new_arrival": True}, {"_id": 0}).sort("created_at", -1).limit(8).to_list(8)
-    best = await db.products.find({**pub, "sales_count": {"$gt": 0}}, {"_id": 0}).sort("sales_count", -1).limit(4).to_list(4)
-    camps = await active_campaigns()
+    cats, ctx, featured, new, best, articles = await asyncio.gather(
+        categories_map(),
+        price_context(request),
+        db.products.find({**pub, "featured": True}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8),
+        db.products.find({**pub, "new_arrival": True}, {"_id": 0}).sort("created_at", -1).limit(8).to_list(8),
+        db.products.find({**pub, "sales_count": {"$gt": 0}}, {"_id": 0}).sort("sales_count", -1).limit(4).to_list(4),
+        db.articles.find({"published": True}, {"_id": 0, "body": 0}).sort("published_at", -1).limit(3).to_list(3),
+    )
+    camps = ctx.campaigns
     active_cats = sorted([c for c in cats.values() if c.get("active", True)], key=lambda c: c.get("sort_order", 0))
-    articles = await db.articles.find({"published": True}, {"_id": 0, "body": 0}).sort("published_at", -1).limit(3).to_list(3)
     return clean({"categories": active_cats, "featured": [card(p, cats, ctx) for p in featured],
                   "new_arrivals": [card(p, cats, ctx) for p in new], "bestsellers": [card(p, cats, ctx) for p in best],
                   "campaign": ({k: camps[0].get(k) for k in ("id", "name", "description", "banner_media_id", "cta_label", "ends_at")}

@@ -14,7 +14,7 @@ Base path `/api`. Errors return `{detail, request_id}`; validation errors also r
 | GET | /media/{id}/{large\|thumb} | Image bytes (WEBP), immutable cache |
 | GET | /auth/config | `{google_enabled, email_enabled}` |
 | GET | /auth/google/start, /auth/google/callback | Google OAuth; enabled when Google credentials are configured |
-| POST | /auth/email/register `{name, email, password}` | Creates a Printora email account; Argon2id password hash and opaque session cookie |
+| POST | /auth/email/register `{name, email, password}` | Creates a Printora email account; password must be 8+ characters with upper/lowercase and a digit; Argon2id hash and opaque session cookie |
 | POST | /auth/email/login `{email, password}` | Rate-limited email/password sign-in |
 
 ## Customer (public browsing and authenticated account actions)

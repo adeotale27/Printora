@@ -1,4 +1,6 @@
 """Catalogue read model: loads pricing context once per request and serialises products for customers."""
+import asyncio
+
 from fastapi import Request
 
 from core.db import db
@@ -48,8 +50,8 @@ class PriceContext:
 async def price_context(request: Request, user: dict | None = None, currency: str | None = None) -> PriceContext:
     settings = await get_settings()
     cur = currency or (await resolve_currency(request, settings, user))[0]
-    rates, at = await fx.current_rates(settings)
-    return PriceContext(settings, cur, rates, at, await active_campaigns())
+    (rates, at), campaigns = await asyncio.gather(fx.current_rates(settings), active_campaigns())
+    return PriceContext(settings, cur, rates, at, campaigns)
 
 
 def stock_status(p: dict) -> str:
