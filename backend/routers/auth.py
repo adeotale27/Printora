@@ -28,6 +28,17 @@ class AdminRecoveryIn(BaseModel):
     new_password: str = Field(min_length=12, max_length=200)
 
 
+class CustomerEmailRegisterIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=200)
+
+
+class CustomerEmailLoginIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=200)
+
+
 @router.post("/admin/auth/login", dependencies=[Depends(rate_limit("admin-login", 30, 900))])
 async def admin_login(body: LoginIn, request: Request, response: Response):
     return await admin_auth.login(body.email, body.password, request, response)
@@ -74,7 +85,7 @@ async def admin_password(body: PasswordIn, request: Request, admin=Depends(admin
 # ---- customer auth ----
 @router.get("/auth/config")
 async def auth_config():
-    return {"provider": customer_auth.PROVIDER}
+    return {"google_enabled": customer_auth.google_enabled(), "email_enabled": True}
 
 
 @router.get("/auth/me")
@@ -82,10 +93,22 @@ async def customer_me(user=Depends(customer_auth.require_customer)):
     return customer_auth.public_user(user)
 
 
+@router.post("/auth/email/register", dependencies=[Depends(rate_limit("customer-email-register", 5, 3600))])
+async def customer_email_register(body: CustomerEmailRegisterIn, request: Request, response: Response):
+    user = await customer_auth.register_email(body.name, body.email, body.password, request, response)
+    return {"user": user}
+
+
+@router.post("/auth/email/login", dependencies=[Depends(rate_limit("customer-email-login", 10, 900))])
+async def customer_email_login(body: CustomerEmailLoginIn, request: Request, response: Response):
+    user = await customer_auth.login_email(body.email, body.password, request, response)
+    return {"user": user}
+
+
 @router.get("/auth/google/start")
 async def google_start():
-    if customer_auth.PROVIDER != "google":
-        raise HTTPException(404)
+    if not customer_auth.google_enabled():
+        raise HTTPException(503, "Google sign-in is not configured")
     state = secrets.token_urlsafe(24)
     resp = RedirectResponse(customer_auth.google_start_url(state), status_code=302)
     resp.set_cookie("printora_oauth_state", state, httponly=True, secure=customer_auth.SECURE, samesite="lax", max_age=600, path="/api/auth")
@@ -94,8 +117,8 @@ async def google_start():
 
 @router.get("/auth/google/callback")
 async def google_callback(request: Request, code: str = "", state: str = ""):
-    if customer_auth.PROVIDER != "google":
-        raise HTTPException(404)
+    if not customer_auth.google_enabled():
+        raise HTTPException(503, "Google sign-in is not configured")
     expected = request.cookies.get("printora_oauth_state", "")
     if not code or not state or not expected or not secrets.compare_digest(state, expected):
         raise HTTPException(400, "Invalid OAuth state")

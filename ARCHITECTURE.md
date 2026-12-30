@@ -6,7 +6,7 @@ flowchart LR
   N --> F[FastAPI app]
   F -->|Motor pooled client| M[(MongoDB Atlas)]
   F -->|X-Storage-Key| S[(Object storage)]
-  F -->|JWKS verify| C[Clerk / Google OAuth]
+  F -->|OAuth code + token verification| C[Google OAuth]
   J[Background job loop] --> M
   J -->|hourly| X[open.er-api.com]
   F -->|IP lookup, cached| G[ipapi.co]
@@ -24,7 +24,7 @@ flowchart LR
 | `services/fx.py`, `services/geo.py` | Exchange rates (stored + cached) and IP → country |
 | `services/catalog.py` | Loads a `PriceContext` once per request (settings, rates, active campaigns) and serialises products |
 | `services/admin_auth.py` | Argon2id, sessions, CSRF, lockout |
-| `services/customer_auth.py` | Customer identity through Clerk or your own Google OAuth (switchable) |
+| `services/customer_auth.py` | Google OAuth and MongoDB-backed email/password customer sessions |
 | `services/media.py`, `storage.py` | Image validation and optimisation, object storage, LRU read cache |
 | `services/audit.py` | Activity log and product version snapshots |
 | `services/settings.py` | Settings and CMS content, with defaults and a 30 s cache invalidated on write |
@@ -33,16 +33,16 @@ flowchart LR
 | `seed.py` | Idempotent first-run seed |
 
 ## Frontend layout (`/frontend/src`)
-- `lib/api.js`: axios clients. The customer client attaches the Clerk token. The admin client sends cookies and `X-CSRF-Token`.
-- `lib/customerAuth.jsx`: a provider-agnostic `useCustomer()` that bridges to Clerk or to the cookie session.
+- `lib/api.js`: axios clients. Customer and admin sessions use cookies; admin writes also send `X-CSRF-Token`.
+- `lib/customerAuth.jsx`: `useCustomer()` loads the Mongo-backed session and Google availability.
 - `lib/adminAuth.jsx`: `AdminGate`, a server-validated admin session guard.
 - `context/SiteContext.jsx`: public settings, content and the current currency.
 - `components/store/*` and `pages/store/*`: storefront. `components/admin/*` and `pages/admin/*`: dashboard.
 - Business logic (pricing, discounts, validation) runs only on the server. The UI renders the values it receives.
 
 ## Authentication flows
-**Customer (Clerk, default):** Clerk `<SignIn/>` shows Google only. The SPA sends `Authorization: Bearer <session JWT>`. `require_customer` verifies it against Clerk's JWKS (RS256), then upserts `users` (the profile is fetched once from Clerk's backend API).
-**Customer (own Google):** `/api/auth/google/start` sets a state cookie and redirects to Google. `/callback` checks the state, exchanges the code server-side and verifies the `id_token` signature, audience, issuer and `email_verified`. It then creates `customer_sessions` (hashed token, TTL) and sets an HTTP-only `printora_session` cookie.
+**Customer (email/password):** Registration validates password strength and stores only an Argon2id hash in `users`. Login uses rate-limited credentials, a timing-equalized dummy hash and an opaque token stored as SHA-256 in `customer_sessions`, then sets an HTTP-only `printora_session` cookie.
+**Customer (Google):** `/api/auth/google/start` sets a state cookie and redirects to Google. `/callback` checks the state, exchanges the code server-side and verifies the `id_token` signature, audience, issuer and `email_verified`. It then creates `customer_sessions` (hashed token, TTL) and sets the same HTTP-only cookie. Verified Google login reuses a matching existing customer record without changing its customer ID.
 **Admin:** `POST /api/admin/auth/login` → Argon2id verify (a dummy hash keeps timing equal) → `admin_sessions` (SHA-256-hashed token, absolute + idle expiry). The cookie `printora_admin` is HttpOnly, Secure, SameSite=Strict and scoped to Path=/api. A synchroniser CSRF token returned by `/me` is required on every non-GET request. Customer tokens are never accepted on `/api/admin/*`.
 
 ```mermaid
@@ -91,5 +91,5 @@ Product page → dialog → `POST /api/enquiries` (with an Idempotency-Key). The
 | Variants embedded in the product | `product_variants` collection | A single read for pricing and detail. Variants are few per product |
 | In-request discount evaluation | Cron flips prices | Correct even if jobs are delayed. Never double-applies |
 | Catalogue filtering in memory after an indexed query (cap 1000) | Precomputed price fields per currency | A single-owner catalogue is small. Prices depend on the currency and time |
-| Clerk for customers, behind an abstraction | Hand-rolled OAuth only | Managed now; your own Google OAuth is ready behind an env flag |
+| First-party customer sessions | Hosted identity-provider sessions | Email credentials stay in MongoDB; Google OAuth is configured directly with Google |
 | In-process rate limiter | Redis | One instance today. See SECURITY.md for scaling |

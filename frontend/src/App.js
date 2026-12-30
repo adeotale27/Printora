@@ -48,9 +48,9 @@ function App() {
           <Route path="journal/:slug" element={<Article />} />
           <Route path="sign-in/*" element={<SignInPage />} />
           <Route path="sign-up/*" element={<SignUpPage />} />
-          <Route path="shop" element={P(<Shop />)} />
-          <Route path="sale" element={P(<Sale />)} />
-          <Route path="product/:slug" element={P(<ProductDetail />)} />
+          <Route path="shop" element={<Shop />} />
+          <Route path="sale" element={<Sale />} />
+          <Route path="product/:slug" element={<ProductDetail />} />
           <Route path="account" element={P(<Account />)} />
           <Route path="*" element={<div className="container-x py-24 text-center" data-testid="not-found"><h1 className="font-serif text-4xl italic">Page not found</h1></div>} />
         </Route>

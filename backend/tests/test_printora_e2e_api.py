@@ -241,10 +241,12 @@ def test_campaign_and_coupon(admin, product):
 
 # ---- customer catalogue ----
 class TestCustomer:
-    def test_anonymous_blocked_and_home_no_prices(self):
-        assert requests.get(f"{API}/catalog/products", timeout=T).status_code == 401
-        h = requests.get(f"{API}/public/home", timeout=T).text
-        assert "amount_minor" not in h and "price" not in h.lower().replace("pricing", "")
+    def test_anonymous_can_browse_catalogue_and_prices(self, product):
+        response = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, timeout=T)
+        assert response.status_code == 200
+        assert response.json()["items"][0]["price"]["amount_minor"] == 250000
+        assert requests.get(f"{API}/catalog/sale", timeout=T).status_code == 200
+        assert requests.get(f"{API}/catalog/products/{product['slug']}", timeout=T).status_code == 200
 
     def test_prices_and_currency(self, admin, product):
         r = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, headers=CUST, cookies={"printora_currency": "INR"}, timeout=T).json()

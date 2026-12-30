@@ -5,10 +5,10 @@
 
 | Collection | Purpose | Key fields | Indexes (purpose) |
 |---|---|---|---|
-| users | Customers (Google identity) | id, provider, provider_user_id, email, name, status, preferred_currency | id unique; (provider, provider_user_id) unique for upsert; email for search; created_at desc for listing |
+| users | Customers (Google or email identity) | id, provider, provider_user_id, email, optional email_key/password_hash, name, status, preferred_currency | id unique; (provider, provider_user_id) unique for upsert; email_key unique partial for password accounts; email for search; created_at desc for listing |
 | admins | Administrators | id, email, password_hash (argon2id), role, active | id unique; email unique |
 | admin_sessions | Admin sessions | token_hash, csrf, admin_id, expires_at, last_seen, revoked | token_hash unique (lookup); admin_id (log out all); expires_at TTL (auto-purge) |
-| customer_sessions | Own-Google-mode sessions | token_hash, user_id, expires_at | token_hash unique; TTL |
+| customer_sessions | Own-Google and Printora email sessions | token_hash, user_id, expires_at | token_hash unique; TTL |
 | login_attempts | Lockout counters | key, count, locked_until, expires_at | key unique; TTL |
 | products | Catalogue, with embedded variants, regional_prices, discount and images[≤5] | id, slug, sku, status, category_id, base_price_minor, base_currency, compare_at_minor, sales_count | id, slug, sku unique; (status, category_id), (status, created_at), (status, featured) for storefront queries; tags |
 | categories | Categories | id, slug, sort_order, active, image_media_id | id, slug unique; sort_order |

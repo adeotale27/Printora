@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
-import { useCustomer } from "@/lib/customerAuth";
 import { MediaImg } from "@/components/store/MediaImg";
 import { ProductCard, ProductGrid, CardSkeleton } from "@/components/store/ProductCard";
 import { Countdown } from "@/components/store/Countdown";
@@ -18,13 +17,7 @@ const Section = ({ eyebrow, title, link, children, testid }) => (
   </section>
 );
 
-const Products = ({ items, flag }) => {
-  const { signedIn, ready } = useCustomer();
-  const priced = useQuery({ queryKey: ["catalog", "home", flag], enabled: ready && signedIn,
-    queryFn: () => api.get("/catalog/products", { params: { [flag]: true, page_size: 8 } }).then((r) => r.data.items) });
-  const list = signedIn && priced.data ? priced.data : items;
-  return <ProductGrid>{list.map((p) => <ProductCard key={p.id} p={p} signedIn={signedIn && !!priced.data} />)}</ProductGrid>;
-};
+const Products = ({ items }) => <ProductGrid>{items.map((p) => <ProductCard key={p.id} p={p} />)}</ProductGrid>;
 
 export default function Home() {
   const { content, settings } = useSite();
@@ -78,14 +71,14 @@ export default function Home() {
 
       {show.featured && (isLoading || data?.featured?.length > 0) && (
         <Section eyebrow="Selected" title="Featured objects" link="/shop" testid="home-featured">
-          {isLoading ? <ProductGrid>{[1, 2, 3, 4].map((i) => <CardSkeleton key={i} />)}</ProductGrid> : <Products items={data.featured} flag="featured" />}
+          {isLoading ? <ProductGrid>{[1, 2, 3, 4].map((i) => <CardSkeleton key={i} />)}</ProductGrid> : <Products items={data.featured} />}
         </Section>
       )}
       {show.new_arrivals && data?.new_arrivals?.length > 0 && (
-        <Section eyebrow="Just printed" title="New arrivals" link="/shop?sort=newest" testid="home-new-arrivals"><Products items={data.new_arrivals} flag="new_arrival" /></Section>
+        <Section eyebrow="Just printed" title="New arrivals" link="/shop?sort=newest" testid="home-new-arrivals"><Products items={data.new_arrivals} /></Section>
       )}
       {show.bestsellers && data?.bestsellers?.length > 0 && (
-        <Section eyebrow="Most ordered" title="Bestsellers" testid="home-bestsellers"><Products items={data.bestsellers} flag="featured" /></Section>
+        <Section eyebrow="Most ordered" title="Bestsellers" testid="home-bestsellers"><Products items={data.bestsellers} /></Section>
       )}
       {!isLoading && data && !data.featured.length && !data.new_arrivals.length && (
         <section className="container-x mt-20 rounded-md border border-dashed border-line p-10 text-center text-charcoal/60" data-testid="home-empty-collection">

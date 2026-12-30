@@ -2,17 +2,7 @@ import axios from "axios";
 
 export const API = "/api";
 
-let tokenGetter = null;
-export const setTokenGetter = (fn) => { tokenGetter = fn; };
-
 export const api = axios.create({ baseURL: API, withCredentials: true });
-api.interceptors.request.use(async (config) => {
-  if (tokenGetter) {
-    const t = await tokenGetter();
-    if (t) config.headers.Authorization = `Bearer ${t}`;
-  }
-  return config;
-});
 
 let csrf = "";
 export const setCsrf = (t) => { csrf = t || ""; };

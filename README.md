@@ -6,7 +6,7 @@ Premium e-commerce platform for a single-owner 3D-printed products brand. Custom
 
 ## Features
 - Storefront: home, shop with filters/sort/pagination, product detail with a gallery of up to 5 images and a lightbox, Sale collection, Journal, About, Contact, Privacy and Terms (both editable), Account with enquiry history.
-- Google sign-in for customers. Signed-out visitors can't see the catalogue or prices.
+- Optional Google sign-in and email/password accounts for customer features. Anyone can browse the public catalogue, prices, and sale without an account.
 - Location-aware currency: approximate country from the visitor's IP (server-side), a manual currency switch, fixed regional prices, configurable rounding and how tax is shown.
 - Discounts per product (percentage, fixed amount or direct sale price; scheduled, paused, or limited to some variants). Also sale campaigns with a preview, coupons recorded as *requested* discounts, and no double discounting.
 - WhatsApp enquiries are saved with a full price snapshot. Revenue counts only sales the owner confirms.
@@ -19,7 +19,7 @@ Premium e-commerce platform for a single-owner 3D-printed products brand. Custom
 | Backend | Python 3.11, FastAPI, Motor (async MongoDB driver), Pydantic v2, argon2-cffi, Pillow, httpx |
 | Frontend | React 19 (CRA + craco), Tailwind CSS, shadcn/ui (Radix), TanStack Query, React Router 7 |
 | Database | MongoDB (Atlas in production) |
-| Auth | Customers: Emergent-managed Clerk (Google), or your own Google OAuth app (`CUSTOMER_AUTH_PROVIDER=google`). Admin: its own Argon2id login |
+| Auth | Customers: Google OAuth plus MongoDB-backed email/password accounts. Admin: its own Argon2id login |
 | Media | Original seed photos are in `backend/assets/seed/`; optimized image binaries can use MongoDB GridFS, local disk, or Emergent Object Storage |
 | CI | GitHub Actions (`.github/workflows/ci.yml`) |
 
@@ -46,9 +46,8 @@ Sign in at `/admin/login`. Remove `ADMIN_BOOTSTRAP_PASSWORD` from the env after 
 ## Environment variables
 See `backend/.env.example` and `frontend/.env.example`. Every variable has a description there. The key ones:
 - `MONGO_URL`, `DB_NAME`: database connection.
-- `CUSTOMER_AUTH_PROVIDER`: `clerk` (default) or `google`.
-- `CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`: injected automatically on Emergent.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `FRONTEND_URL`: needed for `google` mode.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`: needed to enable Google sign-in. Email/password sign-in works without Google credentials.
+- `FRONTEND_URL`: post-Google-login redirect destination.
 - `EMERGENT_STORAGE_KEY`: media storage (injected on Emergent).
 - `MEDIA_STORAGE_BACKEND=gridfs`: stores optimized image binaries in the `media.files` / `media.chunks` GridFS collections in the configured `MONGO_URL` and `DB_NAME`. MongoDB also keeps image metadata in `media_assets`.
 - `MEDIA_STORAGE_BACKEND=local`: keeps optimized media in `backend/.local-media/`; `MEDIA_STORAGE_BACKEND=emergent` uses Emergent Object Storage and requires `EMERGENT_STORAGE_KEY`.
@@ -62,13 +61,10 @@ See `backend/.env.example` and `frontend/.env.example`. Every variable has a des
 3. Set `MONGO_URL=mongodb+srv://USER:PASS@cluster.xxxxx.mongodb.net/?retryWrites=true&w=majority` and `DB_NAME=printora`.
 4. Optional tuning: `MONGO_MAX_POOL_SIZE`, `MONGO_SERVER_SELECTION_TIMEOUT_MS`, `MONGO_SOCKET_TIMEOUT_MS`, `MONGO_SLOW_QUERY_MS`.
 
-## Google sign-in
-- **Default (Emergent-managed):** nothing to configure. On Emergent, Clerk keys are injected and production keys are swapped in when you publish.
-- **Your own Google OAuth app (for self-hosting, e.g. OCI):**
-  1. In Google Cloud Console → APIs & Services → Credentials, create an *OAuth client ID* (Web).
-  2. Add the authorised redirect URI `https://YOUR_DOMAIN/api/auth/google/callback`.
-  3. Set `CUSTOMER_AUTH_PROVIDER=google`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (the same URI) and `FRONTEND_URL=https://YOUR_DOMAIN`.
-  4. Restart the backend. The frontend detects the provider through `/api/auth/config`, and the Sign-in page switches to a "Sign in with Google" button. Sessions are opaque tokens in an HTTP-only cookie.
+## Customer sign-in
+- Email/password registration and sign-in are first-party. Passwords are stored in MongoDB only as Argon2id hashes and sessions use HTTP-only cookies.
+- To enable Google, create a **Web application OAuth client** in Google Cloud Console → APIs & Services → Credentials. Add `https://YOUR_FRONTEND_DOMAIN/api/auth/google/callback` as an authorised redirect URI, then set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to that exact URI. The callback must pass through the frontend's same-origin `/api` proxy so its session cookie is set on the storefront origin. Set `FRONTEND_URL` to the storefront origin. The sign-in page only shows Google when those backend values are present.
+- No Clerk account or keys are required.
 
 ## Exchange rates and geolocation
 - Rates come from `open.er-api.com` (no key needed). A background job refreshes them every `fx_refresh_hours` (Admin → Settings) and stores them in `exchange_rates`. You can also enter rates by hand in Settings. If no rate is available for a currency, prices fall back to the base currency.
@@ -89,4 +85,4 @@ See `backend/.env.example` and `frontend/.env.example`. Every variable has a des
 - **Admin login says "Too many failed attempts":** the account is locked for 15 minutes after 5 failures.
 - **Images don't upload ("Media storage is not configured"):** configure `MONGO_URL` and `DB_NAME` for `gridfs`, set `MEDIA_STORAGE_BACKEND=local`, or configure `EMERGENT_STORAGE_KEY` for `emergent`.
 - **Prices show in INR when another currency was picked:** no exchange rate exists for that currency yet. Refresh the rates in Settings or enter a manual rate.
-- **Customer catalogue shows 401:** the customer isn't signed in, or the auth provider env vars are wrong.
+- **Public catalogue or prices fail to load:** check that the backend is healthy and MongoDB is reachable. Browsing the shop, sale, and published product details does not require sign-in.

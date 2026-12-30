@@ -40,7 +40,8 @@ def request_values(**overrides):
         "custom_color": "",
         "finish": "Matte",
         "timeline": "Flexible",
-        "budget": "Not sure",
+        "budget": "not_sure",
+        "request": SimpleNamespace(cookies={"printora_currency": "USD"}),
         "reference_images": None,
     }
     return values | overrides
@@ -49,6 +50,12 @@ def request_values(**overrides):
 def test_public_custom_print_request_is_saved_for_admin_review(monkeypatch):
     collection = FakeRequests()
     monkeypatch.setattr(public, "db", SimpleNamespace(custom_print_requests=collection))
+    async def get_settings():
+        return {"supported_currencies": ["INR", "USD"], "base_currency": "INR"}
+    async def resolve_currency(request, settings):
+        return request.cookies["printora_currency"], None, "manual"
+    monkeypatch.setattr(public, "get_settings", get_settings)
+    monkeypatch.setattr(public, "resolve_currency", resolve_currency)
 
     result = asyncio.run(public.custom_print_request(**request_values()))
 
@@ -58,6 +65,21 @@ def test_public_custom_print_request_is_saved_for_admin_review(monkeypatch):
     assert collection.document["dimensions_mm"]["flexible"] is True
     assert collection.document["colors"] == ["Ivory", "Olive"]
     assert collection.document["customer_email"] == "customer@example.com"
+    assert collection.document["budget"] == "Not sure"
+    assert collection.document["budget_currency"] == "USD"
+
+
+@pytest.mark.parametrize(
+    ("budget", "expected"),
+    [
+        ("under_1000", "Under $1,000"),
+        ("1000_3000", "$1,000–$3,000"),
+        ("3000_10000", "$3,000–$10,000"),
+        ("10000_plus", "$10,000+"),
+    ],
+)
+def test_custom_print_budget_uses_selected_currency(budget, expected):
+    assert public.custom_print_budget_label(budget, "USD") == expected
 
 
 @pytest.mark.parametrize(

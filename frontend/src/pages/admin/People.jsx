@@ -132,7 +132,7 @@ export function Customers() {
       <PageHeader title="Customers" sub="Customers who signed in with Google." />
       <input className="admin-input mb-4 max-w-xs" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} data-testid="admin-customers-search" />
       <Table head={["Name", "Email", "Sign-in", "Registered", "Enquiries", "Status"]} testid="admin-customers-table">
-        {data?.items.map((u) => <tr key={u.id} className="cursor-pointer hover:bg-cream/40" onClick={() => setSel(u.id)}><td className="px-4 py-2 font-medium">{u.name || "—"}</td><td className="px-4 py-2">{u.email}</td><td className="px-4 py-2 text-xs capitalize">{u.provider === "clerk" ? "Google" : u.provider}</td><td className="px-4 py-2 text-xs">{fmtDate(u.created_at)}</td><td className="px-4 py-2">{u.enquiry_count}</td><td className="px-4 py-2"><Pill s={u.status} /></td></tr>)}
+        {data?.items.map((u) => <tr key={u.id} className="cursor-pointer hover:bg-cream/40" onClick={() => setSel(u.id)}><td className="px-4 py-2 font-medium">{u.name || "—"}</td><td className="px-4 py-2">{u.email}</td><td className="px-4 py-2 text-xs">{u.provider === "google" ? "Google" : u.provider === "email" ? "Email" : "Legacy"}</td><td className="px-4 py-2 text-xs">{fmtDate(u.created_at)}</td><td className="px-4 py-2">{u.enquiry_count}</td><td className="px-4 py-2"><Pill s={u.status} /></td></tr>)}
       </Table>
       {data && !data.items.length && <p className="mt-4 text-sm text-charcoal/60">No customers yet.</p>}
       <Sheet open={!!sel} onOpenChange={(o) => !o && setSel(null)}>

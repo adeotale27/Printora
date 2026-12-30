@@ -1,12 +1,12 @@
 import { Link } from "react-router-dom";
 import { MediaImg } from "./MediaImg";
 import { Price } from "./Price";
-import { Lock, Images } from "lucide-react";
+import { Images } from "lucide-react";
 import { Swatch } from "@/lib/colours";
 
 const availabilityLabel = { in_stock: "In stock", low_stock: "Low stock", out_of_stock: "Out of stock" };
 
-export const ProductCard = ({ p, signedIn = true }) => {
+export const ProductCard = ({ p }) => {
   const price = p.price;
   return (
     <Link to={`/product/${p.slug}`} data-testid="product-card-container"
@@ -30,10 +30,8 @@ export const ProductCard = ({ p, signedIn = true }) => {
         <h3 data-testid="product-card-title" className="font-display text-sm font-medium sm:text-base">{p.name}</h3>
         {p.colours?.length > 0 && <div className="flex items-center gap-1" data-testid="product-card-colours">{p.colours.slice(0, 5).map((c) => <Swatch key={c} name={c} size="h-3 w-3" />)}{p.colours.length > 5 && <span className="text-[10px] text-charcoal/50">+{p.colours.length - 5}</span>}</div>}
         <div className="mt-auto pt-1">
-          {signedIn && price ? <Price price={price} /> : (
-            <span className="inline-flex items-center gap-1 text-xs text-charcoal/60"><Lock className="h-3 w-3" /> Sign in to see price</span>
-          )}
-          {p.availability && signedIn && (
+          {price && <Price price={price} />}
+          {p.availability && (
             <p className={`mt-1 text-xs ${p.availability === "out_of_stock" ? "text-red-700" : "text-olive"}`}>{availabilityLabel[p.availability]}</p>
           )}
         </div>

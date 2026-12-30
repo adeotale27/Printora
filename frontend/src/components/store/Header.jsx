@@ -1,6 +1,5 @@
 import { Link, NavLink } from "react-router-dom";
 import { useState } from "react";
-import { Show, UserButton } from "@clerk/react";
 import { Menu, Search, X, User } from "lucide-react";
 import { useSite } from "@/context/SiteContext";
 import { useCustomer } from "@/lib/customerAuth";
@@ -20,6 +19,7 @@ export const Logo = () => {
 
 export const CurrencySelector = () => {
   const { currency, setCurrency } = useSite();
+  if (currency.options.length < 2) return null;
   return (
     <Select value={currency.code} onValueChange={setCurrency}>
       <SelectTrigger data-testid="navbar-currency-selector" aria-label="Currency" className="h-9 w-[92px] rounded-full border-line bg-transparent text-xs">
@@ -38,7 +38,7 @@ const links = [["/", "Home"], ["/shop", "Shop"], ["/sale", "Sale"], ["/journal",
 
 export const Header = () => {
   const [open, setOpen] = useState(false);
-  const { ready, signedIn, provider, user } = useCustomer();
+  const { ready, signedIn, user } = useCustomer();
   const nav = (cls) => links.map(([to, label]) => (
     <NavLink key={to} to={to} end={to === "/"} onClick={() => setOpen(false)} data-testid={`nav-${label.toLowerCase().replace(/\s+/g, "-")}`}
       className={({ isActive }) => `${cls} ${isActive ? "text-charcoal" : "text-charcoal/60 hover:text-charcoal"} transition-colors`}>{label}</NavLink>
@@ -61,8 +61,8 @@ export const Header = () => {
           )}
           {ready && signedIn && (
             <div className="flex items-center gap-2" data-testid="navbar-user-avatar">
-              <Link to="/account" aria-label="Account" className="p-1"><User className="h-4 w-4" /></Link>
-              {provider === "clerk" ? <Show when="signed-in"><UserButton /></Show> : <span className="text-xs">{user?.name}</span>}
+              <Link to="/account" aria-label="Account" className="p-1">{user?.avatar ? <img src={user.avatar} alt="" className="h-7 w-7 rounded-full" /> : <User className="h-4 w-4" />}</Link>
+              <span className="hidden max-w-28 truncate text-xs sm:inline">{user?.name || user?.email}</span>
             </div>
           )}
         </div>

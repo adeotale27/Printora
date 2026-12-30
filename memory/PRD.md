@@ -1,7 +1,7 @@
 # Printora — PRD
 
 ## Problem
-A premium store for 3D-printed products. Prices and the catalogue are only visible to signed-in customers (Google or email via Emergent-managed Clerk). There is a separate secure admin login (owner: ppahune@printora.com). Orders are taken as WhatsApp enquiries, not online checkout. Products have a strict maximum of 5 images each, stored in Emergent object storage. Stack: React + FastAPI + MongoDB.
+A premium store for 3D-printed products. Prices and the catalogue are only visible to signed-in customers (Google OAuth or MongoDB-backed email/password). There is a separate secure admin login (owner: ppahune@printora.com). Orders are taken as WhatsApp enquiries, not online checkout. Products have a strict maximum of 5 images each, stored in Emergent object storage. Stack: React + FastAPI + MongoDB.
 
 ## Implemented
 - v0.1.0: storefront, admin (products, categories, people, promotions, site content, ops), regional pricing and FX, campaigns, coupons, enquiries, contact form, audit log with restore, health checks, documentation, CI, deploy scripts.

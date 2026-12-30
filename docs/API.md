@@ -7,14 +7,19 @@ Base path `/api`. Errors return `{detail, request_id}`; validation errors also r
 | GET | /health/live, /health/ready | Liveness, and readiness (DB ping) |
 | GET | /public/site | Public settings, content, resolved currency + options |
 | POST | /public/currency `{currency}` | Sets the HTTP-only `printora_currency` cookie |
-| GET | /public/home | Categories, featured, new arrivals, bestsellers (only with real sales), active campaign. **No prices** |
+| GET | /public/home | Categories, featured, new arrivals, bestsellers (only with real sales), active campaign, and display-currency prices |
 | GET | /public/articles, /public/articles/{slug} | Journal |
 | POST | /public/contact | Rate-limited to 5/h per IP |
+| POST | /public/custom-print-requests | Budget uses a stable range option; the chosen currency is resolved from the visitor's currency selection |
 | GET | /media/{id}/{large\|thumb} | Image bytes (WEBP), immutable cache |
-| GET | /auth/config | `{provider}` |
-| GET | /auth/google/start, /auth/google/callback | Only when `CUSTOMER_AUTH_PROVIDER=google` |
+| GET | /auth/config | `{google_enabled, email_enabled}` |
+| GET | /auth/google/start, /auth/google/callback | Google OAuth; enabled when Google credentials are configured |
+| POST | /auth/email/register `{name, email, password}` | Creates a Printora email account; Argon2id password hash and opaque session cookie |
+| POST | /auth/email/login `{email, password}` | Rate-limited email/password sign-in |
 
-## Customer (Clerk Bearer token, or Google-mode cookie)
+## Customer (public browsing and authenticated account actions)
+
+Catalogue, published product details, prices, facets, sale listings, and the home collection are public. Enquiries, coupons, and account endpoints require a customer session cookie from Google OAuth or Printora email sign-in.
 | Method | Path | Notes |
 |---|---|---|
 | GET | /auth/me, /account/me | Profile |

@@ -1,4 +1,4 @@
-"""Signed-in customer endpoints: catalogue with prices, product detail, sale collection, enquiries, account."""
+"""Public catalogue browsing and authenticated customer enquiry/account endpoints."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -10,11 +10,11 @@ from core.security import limiter
 from core.util import clean, new_id, now, plain, safe_regex
 from services import whatsapp
 from services.catalog import card, categories_map, detail, price_context, stock_status
-from services.customer_auth import public_user, require_customer
+from services.customer_auth import optional_customer, public_user, require_customer
 from services.pricing import CURRENCIES, fmt, in_window
 from services.settings import get_settings
 
-router = APIRouter(prefix="/api", dependencies=[Depends(require_customer)])
+router = APIRouter(prefix="/api")
 SORTS = ("featured", "newest", "price_asc", "price_desc", "bestselling")
 
 
@@ -30,7 +30,7 @@ async def facets():
 
 
 @router.get("/catalog/products")
-async def products(request: Request, user=Depends(require_customer), q: str = "", category: str = "", material: str = "",
+async def products(request: Request, user=Depends(optional_customer), q: str = "", category: str = "", material: str = "",
                    colour: str = "", availability: Literal["", "in_stock", "out_of_stock"] = "", sale_only: bool = False,
                    featured: bool = False, new_arrival: bool = False,
                    min_price: float | None = Query(None, ge=0), max_price: float | None = Query(None, ge=0),
@@ -74,7 +74,7 @@ async def products(request: Request, user=Depends(require_customer), q: str = ""
 
 
 @router.get("/catalog/products/{slug}")
-async def product(slug: str, request: Request, user=Depends(require_customer)):
+async def product(slug: str, request: Request, user=Depends(optional_customer)):
     p = await db.products.find_one({"slug": slug[:120], "status": "published"}, {"_id": 0})
     if not p:
         raise HTTPException(404, "Product not found")
@@ -88,7 +88,7 @@ async def product(slug: str, request: Request, user=Depends(require_customer)):
 
 
 @router.get("/catalog/sale")
-async def sale(request: Request, user=Depends(require_customer)):
+async def sale(request: Request, user=Depends(optional_customer)):
     cats = await categories_map()
     ctx = await price_context(request, user)
     docs = await db.products.find({"status": "published"}, {"_id": 0}).limit(1000).to_list(1000)

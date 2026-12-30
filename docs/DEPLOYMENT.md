@@ -28,7 +28,7 @@ sudo mkdir -p /opt/printora/{releases,shared} && sudo chown -R printora: /opt/pr
 Copy `backend/.env.example` and set:
 - `APP_ENV=production`, `COOKIE_SECURE=true`.
 - `MONGO_URL` (Atlas), `DB_NAME=printora`.
-- `CUSTOMER_AUTH_PROVIDER=google` plus the `GOOGLE_*` variables and `FRONTEND_URL`.
+- `FRONTEND_URL` and `CORS_ORIGINS` set to the frontend origin. Email/password sign-in requires no additional auth configuration. To enable Google, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` to the callback URL served through the frontend's same-origin `/api` proxy.
 - Object storage key (or move to OCI Object Storage; see the storage note below).
 - `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` (first run only).
 - `DEPLOY_WEBHOOK_TOKEN` and `CORS_ORIGINS=https://YOUR_DOMAIN`.
@@ -59,4 +59,4 @@ Open only 80 and 443, if they aren't already open. The app port stays bound to 1
 Media goes through `backend/storage.py` (`put_object`/`get_object`). To use OCI Object Storage instead, re-implement those two functions with the OCI SDK or an S3-compatible endpoint. Nothing else changes.
 
 ## Emergent hosting
-The app can also be published directly on Emergent with the **Deploy** button. Clerk production keys and storage keys are injected automatically.
+The app can also be published directly on Emergent with the **Deploy** button. No Clerk keys are needed. Configure Google OAuth backend variables to enable Google sign-in; email/password sign-in works with MongoDB alone.

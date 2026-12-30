@@ -128,6 +128,7 @@ def _ix(keys, name, **kw):
 A, D = ASCENDING, DESCENDING
 INDEXES: dict[str, list[IndexModel]] = {
     "users": [_ix([("id", A)], "id", unique=True), _ix([("provider", A), ("provider_user_id", A)], "provider_uid", unique=True),
+              _ix([("email_key", A)], "email_key", unique=True, partialFilterExpression={"email_key": {"$type": "string"}}),
               _ix([("email", A)], "email"), _ix([("created_at", D)], "created_desc")],
     "admins": [_ix([("id", A)], "id", unique=True), _ix([("email", A)], "email", unique=True)],
     "admin_sessions": [_ix([("token_hash", A)], "token_hash", unique=True), _ix([("admin_id", A)], "admin_id"),

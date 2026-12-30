@@ -335,7 +335,7 @@ async def customers(q: str = "", page: int = Query(1, ge=1), page_size: int = Qu
     if q:
         f["$or"] = [{"email": safe_regex(q)}, {"name": safe_regex(q)}]
     total = await db.users.count_documents(f)
-    docs = await db.users.find(f, {"_id": 0, "provider_user_id": 0}).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
+    docs = await db.users.find(f, {"_id": 0, "provider_user_id": 0, "password_hash": 0, "email_key": 0}).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
     for d in docs:
         d["enquiry_count"] = await db.enquiries.count_documents({"customer_id": d["id"]})
     return clean({"items": docs, "total": total, "page": page, "pages": max(1, -(-total // page_size))})
@@ -343,7 +343,7 @@ async def customers(q: str = "", page: int = Query(1, ge=1), page_size: int = Qu
 
 @router.get("/customers/{uid}", dependencies=ADMIN)
 async def customer(uid: str):
-    u = await db.users.find_one({"id": uid}, {"_id": 0, "provider_user_id": 0})
+    u = await db.users.find_one({"id": uid}, {"_id": 0, "provider_user_id": 0, "password_hash": 0, "email_key": 0})
     if not u:
         raise HTTPException(404, "Customer not found")
     u["enquiries"] = await db.enquiries.find({"customer_id": uid}, {"_id": 0, "whatsapp_text": 0}).sort("created_at", -1).limit(100).to_list(100)

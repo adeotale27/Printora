@@ -26,16 +26,17 @@ Vercel cold starts intentionally do not create indexes, bootstrap an admin, or s
 
 - Set `FRONTEND_URL` and `CORS_ORIGINS` to the frontend's exact HTTPS origin, without a trailing slash. This setup uses `https://printora-zrtd.vercel.app`.
 - Set `COOKIE_SECURE=true`.
-- With Clerk, set `CUSTOMER_AUTH_PROVIDER=clerk` and the Clerk production publishable and secret keys. Never put the secret key in frontend variables.
-- Admin sign-in at `/admin/login` uses the separate Printora admin account and session; it does not use Clerk. The login endpoint limits requests by IP, and repeated failed credentials trigger the configured email/IP lockout.
-- If using your own Google OAuth instead, set `CUSTOMER_AUTH_PROVIDER=google`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to `https://printora-neon.vercel.app/api/auth/google/callback` and add that exact URI to the Google OAuth client's authorized redirect URIs.
+- Customer email/password accounts are first-party and need no third-party auth keys. Password hashes and sessions are stored in MongoDB.
+- To enable Google sign-in, create a **Web application OAuth client** in Google Cloud Console. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the backend environment. Set `GOOGLE_REDIRECT_URI` to `https://printora-zrtd.vercel.app/api/auth/google/callback` and add that exact URI to the OAuth client's authorised redirect URIs. The frontend's same-origin `/api/*` rewrite forwards the callback to the backend and keeps the session cookie on the frontend origin. The sign-in page shows Google only after all three values are configured.
+- Email/password customer accounts work without Google credentials. Passwords are stored only as Argon2id hashes in MongoDB; registration and login need no extra environment variable. Email verification and email-based password recovery are not configured because this project has no transactional email provider yet.
+- Admin sign-in at `/admin/login` uses the separate Printora admin account and session. The login endpoint limits requests by IP, and repeated failed credentials trigger the configured email/IP lockout.
 - Only set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` if the database has no admin record. Bootstrap does not change an existing admin account. Remove the bootstrap password from Vercel after the first admin is created.
 - For a one-time admin password recovery, temporarily set a random `ADMIN_RECOVERY_CODE` of at least 32 characters in the backend project's Production environment and redeploy. Find the admin ID in MongoDB Atlas under the `printora.admins` collection. At `/admin/login`, choose **Use one-time password reset** and provide the matching admin ID, email, recovery code, and a new password (12+ characters with uppercase, lowercase, and a digit). The reset revokes existing admin sessions and signs the admin in. Recovery is then disabled for that admin; remove `ADMIN_RECOVERY_CODE` from Vercel after use. The recovery code is a secret: keep it in the backend environment only.
 - Never set `CUSTOMER_TEST_TOKEN` in production.
 
-### Cookie domain caveat
+### Cookie routing
 
-The frontend (`printora-zrtd.vercel.app`) and backend (`printora-neon.vercel.app`) are different Vercel sites. CORS permission does not make browser cookies first-party; the admin session cookie is `SameSite=Strict`, and the customer Google cookie is `SameSite=Lax`. Admin or Google-cookie authentication can therefore fail across these origins. For reliable cookie auth, use frontend and API custom domains under the same registrable domain (for example `www.example.com` and `api.example.com`) or route API calls through a same-origin frontend proxy.
+The browser uses the frontend's same-origin `/api/*` rewrite, so admin and customer session cookies are set on the frontend origin. Keep OAuth's `GOOGLE_REDIRECT_URI` on that same frontend origin (`/api/auth/google/callback`) so the Google callback also passes through the rewrite. Do not send the browser directly to the backend Vercel domain for authenticated requests.
 
 ## 4. Deploy and verify
 

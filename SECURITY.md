@@ -9,10 +9,11 @@
 |---|---|---|
 | Admin auth | Argon2id (t=3, m=64 MiB, p=2), auto-rehash, dummy-hash timing equalisation | `services/admin_auth.py` |
 | Admin sessions | 256-bit random token, only its SHA-256 stored. Absolute (12 h) and idle (120 min) expiry. TTL index. Revocation, log out everywhere, all other sessions revoked on password change | same |
-| Cookies | `HttpOnly; Secure; SameSite=Strict; Path=/api` (admin). Customer Google-mode cookie `SameSite=Lax`. No tokens in localStorage | |
+| Cookies | `HttpOnly; Secure; SameSite=Strict; Path=/api` (admin). Customer email/Google cookie `SameSite=Lax`. No tokens in localStorage | |
 | CSRF | Per-session synchroniser token required in `X-CSRF-Token` on every admin write | `require_admin` |
 | Brute force | 10 logins per 15 min per IP (rate limit) + lockout after 5 failures per email and per IP for 15 min, stored in Mongo | |
-| Separation | Customer identities (Clerk JWT or customer cookie) are never accepted by `/api/admin/*`. Admin is a different collection and session store | |
+| Customer auth | Argon2id password hashes, dummy-hash login timing, unique email key, and per-IP rate limits. Customer sessions store only SHA-256 token hashes | `services/customer_auth.py` |
+| Separation | Customer cookie sessions are never accepted by `/api/admin/*`. Admin is a different collection and session store | |
 | Bootstrap | The first admin is created from env only when no admin exists. No credentials in code. Remove `ADMIN_BOOTSTRAP_PASSWORD` after first login | |
 | Test bypass | `CUSTOMER_TEST_TOKEN` works only when `APP_ENV` is `development`/`test`. The server **refuses to start** if it is set in production | `server.py` |
 | Input | Pydantic schemas with length and range limits on every endpoint. Regex search input is escaped. Free-form dicts reject `$`/`.` keys. Text is stored as plain text (tags stripped) and rendered by React (auto-escaped). CSV export guards against formula injection | |
@@ -32,6 +33,6 @@
 
 ## Known limitations
 - The rate limiter is in-process. With more than one app instance behind a load balancer, move it to a shared store (Redis) or rate-limit at Nginx.
-- Clerk-managed sign-in relies on Clerk's own bot protection. Its dashboard is reachable through Emergent → Manage → Users & Auth.
+- Email verification and email-based password recovery require a transactional email provider, which is not configured yet.
 
 Report vulnerabilities privately to the store owner's email.

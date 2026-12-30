@@ -1,4 +1,4 @@
-"""Public (anonymous) endpoints: brand, content, home teaser (no prices), journal, contact, health, images."""
+"""Public (anonymous) endpoints: brand, content, home catalogue, journal, contact, health and images."""
 import math
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -8,7 +8,7 @@ from core.db import db, ping
 from core.security import rate_limit
 from core.util import clean, new_id, now, plain
 from services import media
-from services.catalog import CURRENCY_COOKIE, active_campaigns, card, categories_map, resolve_currency
+from services.catalog import CURRENCY_COOKIE, active_campaigns, card, categories_map, price_context, resolve_currency
 from services.customer_auth import SECURE
 from services.pricing import CURRENCIES
 from services.settings import get_content, get_settings
@@ -56,8 +56,9 @@ async def set_currency(body: CurrencyIn, response: Response):
 
 
 @router.get("/public/home")
-async def home():
+async def home(request: Request):
     cats = await categories_map()
+    ctx = await price_context(request)
     pub = {"status": "published"}
     featured = await db.products.find({**pub, "featured": True}, {"_id": 0}).sort("updated_at", -1).limit(8).to_list(8)
     new = await db.products.find({**pub, "new_arrival": True}, {"_id": 0}).sort("created_at", -1).limit(8).to_list(8)
@@ -65,8 +66,8 @@ async def home():
     camps = await active_campaigns()
     active_cats = sorted([c for c in cats.values() if c.get("active", True)], key=lambda c: c.get("sort_order", 0))
     articles = await db.articles.find({"published": True}, {"_id": 0, "body": 0}).sort("published_at", -1).limit(3).to_list(3)
-    return clean({"categories": active_cats, "featured": [card(p, cats, None) for p in featured],
-                  "new_arrivals": [card(p, cats, None) for p in new], "bestsellers": [card(p, cats, None) for p in best],
+    return clean({"categories": active_cats, "featured": [card(p, cats, ctx) for p in featured],
+                  "new_arrivals": [card(p, cats, ctx) for p in new], "bestsellers": [card(p, cats, ctx) for p in best],
                   "campaign": ({k: camps[0].get(k) for k in ("id", "name", "description", "banner_media_id", "cta_label", "ends_at")}
                                if camps else None),
                   "articles": articles})
@@ -103,13 +104,27 @@ async def contact(body: ContactIn):
 CUSTOM_PRINT_MATERIALS = {"PLA", "PETG", "ABS", "TPU", "Resin", "Not sure"}
 CUSTOM_PRINT_FINISHES = {"Matte", "Smooth", "Gloss", "Not sure"}
 CUSTOM_PRINT_TIMELINES = {"Flexible", "Within 2 weeks", "Within a month", "No rush"}
-CUSTOM_PRINT_BUDGETS = {"Not sure", "Under ₹1,000", "₹1,000–₹3,000", "₹3,000–₹10,000", "₹10,000+"}
+CUSTOM_PRINT_BUDGETS = {"not_sure", "under_1000", "1000_3000", "3000_10000", "10000_plus"}
 CUSTOM_PRINT_MAX_IMAGES = 3
 CUSTOM_PRINT_MAX_UPLOAD_BYTES = 3_800_000
 
 
+def custom_print_budget_label(budget: str, currency: str) -> str:
+    symbol = CURRENCIES[currency][0]
+    if budget == "not_sure":
+        return "Not sure"
+    if budget == "under_1000":
+        return f"Under {symbol}1,000"
+    if budget == "1000_3000":
+        return f"{symbol}1,000–{symbol}3,000"
+    if budget == "3000_10000":
+        return f"{symbol}3,000–{symbol}10,000"
+    return f"{symbol}10,000+"
+
+
 @router.post("/public/custom-print-requests", dependencies=[Depends(rate_limit("custom-print-request", 3, 3600))])
 async def custom_print_request(
+    request: Request,
     name: str = Form(min_length=1, max_length=120),
     email: EmailStr = Form(...),
     phone: str = Form("", max_length=40),
@@ -128,7 +143,7 @@ async def custom_print_request(
     custom_color: str = Form("", max_length=80),
     finish: str = Form("Not sure"),
     timeline: str = Form("Flexible"),
-    budget: str = Form("Not sure"),
+    budget: str = Form("not_sure"),
     reference_images: list[UploadFile] | None = File(None),
 ):
     images = reference_images or []
@@ -156,6 +171,9 @@ async def custom_print_request(
     if len(raw_colors) > 5:
         raise HTTPException(422, "Choose up to five colours")
     color_choices = [plain(value, 40) for value in raw_colors]
+    settings = await get_settings()
+    budget_currency = (await resolve_currency(request, settings))[0]
+    budget_label = custom_print_budget_label(budget, budget_currency)
     media_ids = []
     for image in images:
         stored = await media.store_image(image, {"email": str(email)}, "custom-request", alt=requested_object)
@@ -186,7 +204,9 @@ async def custom_print_request(
         "custom_color": plain(custom_color, 80),
         "finish": finish,
         "timeline": timeline,
-        "budget": budget,
+        "budget": budget_label,
+        "budget_option": budget,
+        "budget_currency": budget_currency,
         "reference_media_ids": media_ids,
         "status": "new",
         "notes": [],

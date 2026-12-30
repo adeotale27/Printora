@@ -18,7 +18,6 @@ from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.responses import JSONResponse  # noqa: E402
 from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 
-from clerk_auth import clerk_router  # noqa: E402
 from core.db import client, db, ensure_indexes  # noqa: E402
 from core.observability import ObservabilityMiddleware, request_id_var, setup_logging  # noqa: E402
 from routers import admin_catalog, admin_ops, auth, catalog, public  # noqa: E402
@@ -83,7 +82,7 @@ async def http_handler(request: Request, exc: HTTPException):
     return JSONResponse({"detail": exc.detail, "request_id": request_id_var.get()}, status_code=exc.status_code, headers=exc.headers)
 
 
-for r in (auth.router, public.router, catalog.router, admin_catalog.router, admin_ops.router, clerk_router):
+for r in (auth.router, public.router, catalog.router, admin_catalog.router, admin_ops.router):
     app.include_router(r)
 
 app.add_middleware(ObservabilityMiddleware, db=db)

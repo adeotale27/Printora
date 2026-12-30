@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ImagePlus, Ruler, Sparkles, X } from "lucide-react";
 import { api, errMsg } from "@/lib/api";
+import { useSite } from "@/context/SiteContext";
 
 const PALETTE = [
   ["Ivory", "#F2EEE6"], ["Charcoal", "#343330"], ["Sand", "#C8B99C"],
@@ -12,7 +13,7 @@ const MAX_COMPRESSED_BYTES = 1_200_000;
 const initialForm = {
   name: "", email: "", phone: "", location: "", objectName: "", intendedUse: "", constraints: "", description: "",
   quantity: "1", width: "", height: "", depth: "", flexible: true, material: "Not sure",
-  customColor: "", finish: "Not sure", timeline: "Flexible", budget: "Not sure",
+  customColor: "", finish: "Not sure", timeline: "Flexible", budget: "not_sure",
 };
 
 const makeWebp = async (file) => {
@@ -65,6 +66,7 @@ const SectionHeading = ({ number, title, subtitle }) => (
 );
 
 export default function CustomPrintRequest() {
+  const { currency } = useSite();
   const [form, setForm] = useState(initialForm);
   const [colors, setColors] = useState([]);
   const [images, setImages] = useState([]);
@@ -75,6 +77,14 @@ export default function CustomPrintRequest() {
   const fileInput = useRef(null);
   const imagesRef = useRef(images);
   const update = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const budgetAmount = (value) => `${currency.symbol}${value.toLocaleString("en-US")}`;
+  const budgets = [
+    ["not_sure", "Not sure"],
+    ["under_1000", `Under ${budgetAmount(1000)}`],
+    ["1000_3000", `${budgetAmount(1000)}–${budgetAmount(3000)}`],
+    ["3000_10000", `${budgetAmount(3000)}–${budgetAmount(10000)}`],
+    ["10000_plus", `${budgetAmount(10000)}+`],
+  ];
 
   useEffect(() => { imagesRef.current = images; }, [images]);
   useEffect(() => () => imagesRef.current.forEach(({ preview }) => URL.revokeObjectURL(preview)), []);
@@ -244,7 +254,7 @@ export default function CustomPrintRequest() {
             </div>
             <div className="mt-5">
               <Field label="Budget range" hint="A rough range helps us suggest a practical approach.">
-                <select className={`${inputClass} sm:max-w-sm`} value={form.budget} onChange={update("budget")}>{["Not sure", "Under ₹1,000", "₹1,000–₹3,000", "₹3,000–₹10,000", "₹10,000+"].map((item) => <option key={item}>{item}</option>)}</select>
+                <select className={`${inputClass} sm:max-w-sm`} value={form.budget} onChange={update("budget")}>{budgets.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
               </Field>
             </div>
             <div className="mt-6">

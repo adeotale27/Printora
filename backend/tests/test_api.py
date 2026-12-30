@@ -54,10 +54,14 @@ def test_health():
     assert httpx.get(BASE + "/health/ready").status_code == 200
 
 
-def test_anonymous_cannot_see_catalogue_or_prices():
-    assert httpx.get(BASE + "/catalog/products").status_code == 401
-    home = httpx.get(BASE + "/public/home").json()
-    assert all("price" not in p for p in home["featured"] + home["new_arrivals"])
+def test_anonymous_can_browse_catalogue_and_prices(product):
+    response = httpx.get(BASE + "/catalog/products", params={"q": product["sku"]})
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["price"]["amount_minor"] == 90000
+    assert httpx.get(BASE + "/catalog/sale").status_code == 200
+    assert httpx.get(BASE + f"/catalog/products/{product['slug']}").status_code == 200
+    assert httpx.post(BASE + "/enquiries", json={"product_id": product["id"], "quantity": 1}).status_code == 401
 
 
 def test_customer_cannot_access_admin():

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, MessageCircle, ZoomIn } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
+import { useCustomer } from "@/lib/customerAuth";
 import { MediaImg } from "@/components/store/MediaImg";
 import { Price, PriceNote } from "@/components/store/Price";
 import { ProductCard, ProductGrid } from "@/components/store/ProductCard";
@@ -45,6 +46,7 @@ const Gallery = ({ images, name }) => {
 export default function ProductDetail() {
   const { slug } = useParams();
   const { currency, settings } = useSite();
+  const { ready, signedIn } = useCustomer();
   const [qty, setQty] = useState(1);
   const [variantId, setVariantId] = useState(null);
   const [colour, setColour] = useState("");
@@ -83,7 +85,9 @@ export default function ProductDetail() {
               <span className="w-8 text-center tabular-nums" data-testid="qty-value">{qty}</span>
               <button aria-label="Increase quantity" className="p-3" onClick={() => setQty(Math.min(p.max_quantity, qty + 1))} data-testid="qty-increase"><Plus className="h-4 w-4" /></button>
             </div>
-            <button className="btn-dark flex-1 sm:flex-none" disabled={out} onClick={() => setOpen(true)} data-testid="product-card-whatsapp-button"><MessageCircle className="h-4 w-4" /> Enquire on WhatsApp</button>
+            {ready && (signedIn
+              ? <button className="btn-dark flex-1 sm:flex-none" disabled={out} onClick={() => setOpen(true)} data-testid="product-card-whatsapp-button"><MessageCircle className="h-4 w-4" /> Enquire on WhatsApp</button>
+              : <Link to="/sign-in" state={{ from: `/product/${slug}` }} className="btn-dark flex-1 justify-center sm:flex-none">Sign in to enquire</Link>)}
           </div>
           <p className="text-xs text-charcoal/50">Sending an enquiry does not place an order. The studio confirms availability, final price and delivery with you on WhatsApp.</p>
           <Tabs defaultValue="desc" className="pt-4">
@@ -96,7 +100,7 @@ export default function ProductDetail() {
       {p.related?.length > 0 && (
         <section className="mt-24"><h2 className="mb-6 text-2xl font-medium">Related objects</h2><ProductGrid>{p.related.map((r) => <ProductCard key={r.id} p={r} />)}</ProductGrid></section>
       )}
-      <EnquiryDialog open={open} onOpenChange={setOpen} product={p} variant={variant} qty={qty} colour={colour} price={price} />
+      {signedIn && <EnquiryDialog open={open} onOpenChange={setOpen} product={p} variant={variant} qty={qty} colour={colour} price={price} />}
     </div>
   );
 }
