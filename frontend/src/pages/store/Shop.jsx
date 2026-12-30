@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
 import { ProductCard, ProductGrid, CardSkeleton } from "@/components/store/ProductCard";
@@ -21,9 +21,11 @@ const Filter = ({ label, value, onChange, options, testid }) => (
 export default function Shop({ saleOnly = false }) {
   const [sp, setSp] = useSearchParams();
   const { currency } = useSite();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const get = (k) => sp.get(k) || "";
   const set = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); setSp(n); };
   const [q, setQ] = useState(get("q"));
+  const activeFilterCount = ["category", "material", "colour", "availability", "min", "max", "sale"].filter((key) => get(key)).length;
   useEffect(() => { const t = setTimeout(() => q !== get("q") && set("q", q), 350); return () => clearTimeout(t); }, [q]); // eslint-disable-line
   const facets = useQuery({ queryKey: ["catalog", "facets"], queryFn: () => api.get("/catalog/facets").then((r) => r.data) });
   const params = { q: get("q"), category: get("category"), material: get("material"), colour: get("colour"), availability: get("availability"),
@@ -43,7 +45,11 @@ export default function Shop({ saleOnly = false }) {
           <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-charcoal/40" />
           <input data-testid="shop-search-input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products…" className="h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-sm focus:border-olive focus:outline-none" />
         </label>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        <button type="button" aria-expanded={filtersOpen} aria-controls="shop-filters" onClick={() => setFiltersOpen((open) => !open)}
+          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-full border border-line bg-white text-sm sm:hidden" data-testid="shop-filters-toggle">
+          <SlidersHorizontal className="h-4 w-4" /> Filters & sort{activeFilterCount > 0 && <span className="rounded-full bg-cream px-2 py-0.5 text-xs">{activeFilterCount}</span>}
+        </button>
+        <div id="shop-filters" className={`${filtersOpen ? "grid" : "hidden"} grid-cols-2 gap-2 sm:flex sm:flex-wrap`}>
           <Filter testid="filter-category" label="Category" value={get("category")} onChange={(v) => set("category", v)} options={(f?.categories || []).map((c) => [c.slug, c.name])} />
           <Filter testid="filter-material" label="Material" value={get("material")} onChange={(v) => set("material", v)} options={(f?.materials || []).map((m) => [m, m])} />
           <Filter testid="filter-colour" label="Colour" value={get("colour")} onChange={(v) => set("colour", v)} options={(f?.colours || []).map((m) => [m, m])} />

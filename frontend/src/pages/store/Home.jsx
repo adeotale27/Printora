@@ -26,15 +26,15 @@ export default function Home() {
   return (
     <div>
       <section className="relative overflow-hidden bg-cream grain" data-testid="home-hero">
-        <div className="container-x grid min-h-[78vh] items-center gap-10 py-14 lg:grid-cols-12 lg:py-0">
-          <div className="fade-up space-y-7 lg:col-span-5">
+        <div className="container-x grid min-h-0 items-center gap-8 py-10 sm:min-h-[68vh] sm:gap-10 sm:py-14 lg:min-h-[78vh] lg:grid-cols-12 lg:py-0">
+          <div className="fade-up space-y-5 sm:space-y-7 lg:col-span-5">
             <p className="eyebrow">{hero.eyebrow}</p>
-            <h1 className="font-serif text-5xl font-medium leading-[1.02] sm:text-6xl lg:text-7xl">{hero.headline}</h1>
+            <h1 className="font-serif text-4xl font-medium leading-[1.02] sm:text-6xl lg:text-7xl">{hero.headline}</h1>
             <p className="max-w-md text-base leading-relaxed text-charcoal/70">{hero.subtext}</p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/shop" className="btn-dark" data-testid="hero-explore-collection-button">{hero.cta_label || "Explore Collection"} <ArrowRight className="h-4 w-4" /></Link>
-              <Link to="/request-a-print" className="btn-line" data-testid="hero-custom-print-button">Request a print <ArrowRight className="h-4 w-4" /></Link>
-              <Link to="/about" className="btn-line" data-testid="hero-our-story-button">Our Story</Link>
+            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+              <Link to="/shop" className="btn-dark col-span-2 px-4 sm:col-span-1 sm:px-6" data-testid="hero-explore-collection-button">{hero.cta_label || "Explore Collection"} <ArrowRight className="h-4 w-4" /></Link>
+              <Link to="/request-a-print" className="btn-line px-3 sm:px-6" data-testid="hero-custom-print-button">Request a print <ArrowRight className="h-4 w-4" /></Link>
+              <Link to="/about" className="btn-line px-3 sm:px-6" data-testid="hero-our-story-button">Our Story</Link>
             </div>
           </div>
           <div className="relative lg:col-span-7 lg:h-[78vh]">

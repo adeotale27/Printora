@@ -1,14 +1,14 @@
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { useSite } from "@/context/SiteContext";
 import { useCustomer } from "@/lib/customerAuth";
-import { Header, Logo } from "./Header";
+import { Header, Logo, MobileNavigation } from "./Header";
 
 const Footer = () => {
   const { settings, content } = useSite();
   const social = Object.entries(settings.social || {}).filter(([, v]) => v);
   return (
-    <footer className="mt-24 bg-charcoal text-ivory/80" data-testid="site-footer">
-      <div className="container-x grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="mt-16 bg-charcoal text-ivory/80 sm:mt-24" data-testid="site-footer">
+      <div className="container-x grid gap-7 py-10 sm:grid-cols-2 sm:gap-10 sm:py-14 lg:grid-cols-4">
         <div className="space-y-3 text-ivory"><Logo /><p className="max-w-xs text-sm text-ivory/60">{content.footer?.text}</p></div>
         <div className="space-y-2 text-sm"><p className="eyebrow text-sand">Shop</p>
           {[["/shop", "Collection"], ["/sale", "Sale"], ["/journal", "Journal"], ["/request-a-print", "Request a print"]].map(([to, l]) => <Link key={to} to={to} className="block hover:text-white">{l}</Link>)}</div>
@@ -36,11 +36,12 @@ export const StoreLayout = () => {
     );
   }
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:bg-white focus:p-2">Skip to content</a>
       <Header />
       <main id="main" className="flex-1"><Outlet /></main>
       <Footer />
+      <MobileNavigation />
     </div>
   );
 };

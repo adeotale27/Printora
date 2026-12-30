@@ -10,7 +10,7 @@ export const ProductCard = ({ p }) => {
   const price = p.price;
   return (
     <Link to={`/product/${p.slug}`} data-testid="product-card-container"
-      className="group flex flex-col overflow-hidden rounded-md border border-line bg-white transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-charcoal/30">
+      className="group flex flex-col overflow-hidden rounded-md border border-line bg-white transition-[border-color,transform] duration-300 hover:-translate-y-0.5 hover:border-charcoal/30 active:scale-[0.99]">
       <div className="relative aspect-square overflow-hidden bg-cream">
         <MediaImg id={p.cover?.media_id} alt={p.cover?.alt || p.name} className="h-full w-full transition-[transform,opacity] duration-700 group-hover:scale-[1.03]" />
         {p.hover && <MediaImg id={p.hover.media_id} alt="" className="absolute inset-0 h-full w-full opacity-0 transition-opacity duration-500 group-hover:opacity-100" />}
@@ -27,7 +27,7 @@ export const ProductCard = ({ p }) => {
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3 sm:p-4">
         <p className="text-[11px] uppercase tracking-[0.16em] text-charcoal/50">{p.category}</p>
-        <h3 data-testid="product-card-title" className="font-display text-sm font-medium sm:text-base">{p.name}</h3>
+        <h3 data-testid="product-card-title" className="line-clamp-2 min-h-10 font-display text-sm font-medium sm:text-base">{p.name}</h3>
         {p.colours?.length > 0 && <div className="flex items-center gap-1" data-testid="product-card-colours">{p.colours.slice(0, 5).map((c) => <Swatch key={c} name={c} size="h-3 w-3" />)}{p.colours.length > 5 && <span className="text-[10px] text-charcoal/50">+{p.colours.length - 5}</span>}</div>}
         <div className="mt-auto pt-1">
           {price && <Price price={price} />}
