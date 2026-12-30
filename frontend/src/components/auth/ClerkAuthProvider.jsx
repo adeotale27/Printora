@@ -14,8 +14,6 @@ const appearance = {
   },
 };
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
-
 export default function ClerkAuthProvider({ children }) {
   const navigate = useNavigate();
   const [config, setConfig] = useState(null);
@@ -25,7 +23,7 @@ export default function ClerkAuthProvider({ children }) {
     let cancelled = false;
     const load = async (attempt = 0) => {
       try {
-        const cfg = await (await fetch(`${BACKEND_URL}/api/clerk/config`)).json();
+        const cfg = await (await fetch("/api/clerk/config")).json();
         if (cfg.enabled) return cancelled || setConfig(cfg);
       } catch {}
       if (cancelled) return;

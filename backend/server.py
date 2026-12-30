@@ -47,10 +47,16 @@ async def lifespan(app: FastAPI):
     await bootstrap_admin()
     stop = asyncio.Event()
     seed_task = asyncio.create_task(_seed_all(seed, seed_demo))
-    job_task = asyncio.create_task(jobs.run_forever(stop))
+    job_task = None
+    if os.environ.get("VERCEL") == "1":
+        log.info("background scheduler disabled in Vercel Functions")
+    else:
+        job_task = asyncio.create_task(jobs.run_forever(stop))
     yield
     stop.set()
     for t in (seed_task, job_task):
+        if t is None:
+            continue
         t.cancel()
         with suppress(asyncio.CancelledError, Exception):
             await t

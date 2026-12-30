@@ -1,0 +1,55 @@
+# Deploying the FastAPI backend to Vercel
+
+The backend is a FastAPI ASGI app. Vercel recognizes `backend/server.py` as an app entrypoint and installs `backend/requirements.txt`; no `vercel.json` or extra API wrapper is needed when the Vercel project's Root Directory is `backend`.
+
+## 1. Create the backend Vercel project
+
+1. In Vercel, import the Printora GitHub repository as a **new project** (or select the existing backend project).
+2. Set **Root Directory** to `backend`.
+3. Leave the Python/FastAPI framework detection and build/install commands on their defaults. The backend project root should show `server.py` and `requirements.txt`.
+4. Add the environment variables from [`backend/.env.vercel.example`](../backend/.env.vercel.example) in **Settings → Environment Variables**. Add secrets only to the backend project, select **Production** (and Preview if you intend to test preview deployments), and redeploy after saving.
+
+Do not upload or commit a real `.env` file. The example file contains placeholders only.
+
+## 2. Configure MongoDB Atlas
+
+1. Use the same Atlas cluster and `DB_NAME=printora` that contain the current Printora data and GridFS images.
+2. Create a dedicated database user with `readWrite` access to the `printora` database. URL-encode special characters in its password in `MONGO_URL`.
+3. Add Vercel's outbound IP to Atlas Network Access. If your Vercel plan supports static outbound IPs, configure them and allowlist those addresses. Avoid `0.0.0.0/0` unless you knowingly accept the exposure; if the plan has no fixed egress and Atlas cannot be safely reached, use a backend host with stable egress.
+4. Set `MEDIA_STORAGE_BACKEND=gridfs`. Do not use local disk for production media; serverless filesystem data is not durable.
+
+The `MONGO_MAX_POOL_SIZE=10` example limits each function instance's connection pool. Scale it only after considering how many function instances can run concurrently.
+
+## 3. Set auth, cookies, and origins
+
+- Set `FRONTEND_URL` and `CORS_ORIGINS` to the frontend's exact HTTPS origin, without a trailing slash. This setup uses `https://printora-zrtd.vercel.app`.
+- Set `COOKIE_SECURE=true`.
+- With Clerk, set `CUSTOMER_AUTH_PROVIDER=clerk` and the Clerk production publishable and secret keys. Never put the secret key in frontend variables.
+- If using your own Google OAuth instead, set `CUSTOMER_AUTH_PROVIDER=google`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to `https://printora-neon.vercel.app/api/auth/google/callback` and add that exact URI to the Google OAuth client's authorized redirect URIs.
+- Only set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` if the database has no admin record. Bootstrap does not change an existing admin account. Remove the bootstrap password from Vercel after the first admin is created.
+- Never set `CUSTOMER_TEST_TOKEN` in production.
+
+### Cookie domain caveat
+
+The frontend (`printora-zrtd.vercel.app`) and backend (`printora-neon.vercel.app`) are different Vercel sites. CORS permission does not make browser cookies first-party; the admin session cookie is `SameSite=Strict`, and the customer Google cookie is `SameSite=Lax`. Admin or Google-cookie authentication can therefore fail across these origins. For reliable cookie auth, use frontend and API custom domains under the same registrable domain (for example `www.example.com` and `api.example.com`) or route API calls through a same-origin frontend proxy.
+
+## 4. Deploy and verify
+
+Deploy from the Vercel dashboard, then check:
+
+```text
+https://printora-neon.vercel.app/api/health/live
+https://printora-neon.vercel.app/api/health/ready
+```
+
+`/health/live` should return `{"status":"ok"}`. `/health/ready` pings MongoDB and should return `{"status":"ready"}`; a 503 means the app is running but cannot reach its database. If either URL hangs or returns a Vercel error, open the backend deployment's **Functions/Runtime Logs** and find the startup or request error.
+
+Vercel runs this app as serverless Functions, not as a persistent worker. The app disables its forever-running background scheduler automatically when Vercel sets `VERCEL=1`. The periodic exchange-rate refresh and campaign-status jobs therefore won't run there; use a scheduled worker/cron integration or host the backend on a persistent service if those jobs must run automatically.
+
+## Frontend connection
+
+The current frontend source calls relative `/api` paths. Since the frontend and backend are separate Vercel projects, setting a backend URL in Vercel alone will not change those requests; they need a same-origin proxy/rewrite or a frontend code change to call the backend origin directly.
+
+For direct requests, the backend base URL is `https://printora-neon.vercel.app` (no trailing slash). Create React App only exposes build-time variables with the `REACT_APP_` prefix, so the supported direct setting is `REACT_APP_BACKEND_URL=https://printora-neon.vercel.app`. This URL is public in the browser bundle, but it is an address, not a credential. Renaming it to an unprefixed `BACKEND_URL` or `Config` does not make it private; CRA won't expose it, and manually exposing it would still put it in browser code. Never put MongoDB or OAuth secrets in frontend variables. Redeploy the frontend after changing its code or build variables.
+
+Vercel's current FastAPI deployment guide: <https://vercel.com/docs/frameworks/backend/fastapi>.
