@@ -20,6 +20,8 @@ Do not upload or commit a real `.env` file. The example file contains placeholde
 
 The `MONGO_MAX_POOL_SIZE=10` example limits each function instance's connection pool. Scale it only after considering how many function instances can run concurrently.
 
+Vercel cold starts intentionally do not create indexes, bootstrap an admin, or seed products/media. This avoids making every serverless instance wait on writes and image uploads. Deploy against the already initialized `printora` database. For a brand-new database, initialize it once from a trusted persistent/local backend environment before switching traffic to Vercel.
+
 ## 3. Set auth, cookies, and origins
 
 - Set `FRONTEND_URL` and `CORS_ORIGINS` to the frontend's exact HTTPS origin, without a trailing slash. This setup uses `https://printora-zrtd.vercel.app`.
@@ -44,12 +46,21 @@ https://printora-neon.vercel.app/api/health/ready
 
 `/health/live` should return `{"status":"ok"}`. `/health/ready` pings MongoDB and should return `{"status":"ready"}`; a 503 means the app is running but cannot reach its database. If either URL hangs or returns a Vercel error, open the backend deployment's **Functions/Runtime Logs** and find the startup or request error.
 
-Vercel runs this app as serverless Functions, not as a persistent worker. The app disables its forever-running background scheduler automatically when Vercel sets `VERCEL=1`. The periodic exchange-rate refresh and campaign-status jobs therefore won't run there; use a scheduled worker/cron integration or host the backend on a persistent service if those jobs must run automatically.
+Vercel runs this app as serverless Functions, not as a persistent worker. When Vercel sets `VERCEL=1`, startup skips database bootstrap/seeding and the forever-running scheduler. The periodic exchange-rate refresh and campaign-status jobs therefore won't run there; use a scheduled worker/cron integration or host the backend on a persistent service if those jobs must run automatically.
 
-## Frontend connection
+## Deploy the frontend to Vercel
 
-The current frontend source calls relative `/api` paths. Since the frontend and backend are separate Vercel projects, setting a backend URL in Vercel alone will not change those requests; they need a same-origin proxy/rewrite or a frontend code change to call the backend origin directly.
+The frontend is a static Create React App app in `frontend/`. Create a separate Vercel project from the same GitHub repository and configure:
 
-For direct requests, the backend base URL is `https://printora-neon.vercel.app` (no trailing slash). Create React App only exposes build-time variables with the `REACT_APP_` prefix, so the supported direct setting is `REACT_APP_BACKEND_URL=https://printora-neon.vercel.app`. This URL is public in the browser bundle, but it is an address, not a credential. Renaming it to an unprefixed `BACKEND_URL` or `Config` does not make it private; CRA won't expose it, and manually exposing it would still put it in browser code. Never put MongoDB or OAuth secrets in frontend variables. Redeploy the frontend after changing its code or build variables.
+1. **Root Directory:** `frontend`
+2. **Framework Preset:** Create React App (or let Vercel detect it)
+3. **Build Command:** `yarn build`
+4. **Output Directory:** `build`
+
+The project has `frontend/vercel.json`, which proxies `/api/*` to `https://printora-neon.vercel.app/api/*`. The frontend already makes relative `/api` requests, so this rewrite connects it to the backend without putting a backend URL or secret in browser variables. It also keeps browser requests same-origin, which is important for cookie-based admin authentication. Deploy or redeploy the frontend after adding the config.
+
+Vercel treats this frontend as a static deployment, so it has no persistent frontend runtime logs. For a failed deployment, open that deployment in Vercel and inspect **Build Logs**. If the deployment succeeds but the page/API behavior is broken, inspect the browser's **Developer Tools → Console and Network** tabs. API requests should go to the frontend's `/api/...` URL and return responses; corresponding requests should then appear in the backend's runtime logs. If they return 404, verify the frontend project Root Directory is `frontend` and that the deployment includes `frontend/vercel.json`.
+
+Never put MongoDB or OAuth secrets in frontend variables. Redeploy after changing frontend code, Vercel configuration, or build variables.
 
 Vercel's current FastAPI deployment guide: <https://vercel.com/docs/frameworks/backend/fastapi>.
