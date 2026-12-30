@@ -26,46 +26,50 @@ const P = (el) => <RequireCustomer>{el}</RequireCustomer>;
 function App() {
   return (
     <BrowserRouter>
-      <CustomerAuthRoot>
-        <SiteProvider>
-          <Routes>
-            <Route element={<StoreLayout />}>
-              <Route index element={<Home />} />
-              <Route path="about" element={<About />} />
-              <Route path="contact" element={<Contact />} />
-              <Route path="privacy" element={<Policy kind="privacy" />} />
-              <Route path="terms" element={<Policy kind="terms" />} />
-              <Route path="journal" element={<Journal />} />
-              <Route path="journal/:slug" element={<Article />} />
-              <Route path="sign-in/*" element={<SignInPage />} />
-              <Route path="sign-up/*" element={<SignUpPage />} />
-              <Route path="shop" element={P(<Shop />)} />
-              <Route path="sale" element={P(<Sale />)} />
-              <Route path="product/:slug" element={P(<ProductDetail />)} />
-              <Route path="account" element={P(<Account />)} />
-              <Route path="*" element={<div className="container-x py-24 text-center" data-testid="not-found"><h1 className="font-serif text-4xl italic">Page not found</h1></div>} />
-            </Route>
-            <Route path="admin/login" element={<AdminLogin />} />
-            <Route path="admin" element={<AdminGate><AdminLayout /></AdminGate>}>
-              <Route index element={<Dashboard />} />
-              <Route path="products" element={<Products />} />
-              <Route path="products/:id" element={<ProductEditor />} />
-              <Route path="categories" element={<Categories />} />
-              <Route path="enquiries" element={<Enquiries />} />
-              <Route path="customers" element={<Customers />} />
-              <Route path="campaigns" element={<Campaigns />} />
-              <Route path="coupons" element={<Coupons />} />
-              <Route path="journal" element={<AdminJournal />} />
-              <Route path="content" element={<Content />} />
-              <Route path="settings" element={<Settings />} />
-              <Route path="audit" element={<Audit />} />
-              <Route path="system" element={<System />} />
-              <Route path="releases" element={<Releases />} />
-            </Route>
-          </Routes>
-          <Toaster position="top-center" />
-        </SiteProvider>
-      </CustomerAuthRoot>
+      <Routes>
+        <Route
+          element={
+            <CustomerAuthRoot>
+              <SiteProvider>
+                <StoreLayout />
+              </SiteProvider>
+            </CustomerAuthRoot>
+          }
+        >
+          <Route index element={<Home />} />
+          <Route path="about" element={<About />} />
+          <Route path="contact" element={<Contact />} />
+          <Route path="privacy" element={<Policy kind="privacy" />} />
+          <Route path="terms" element={<Policy kind="terms" />} />
+          <Route path="journal" element={<Journal />} />
+          <Route path="journal/:slug" element={<Article />} />
+          <Route path="sign-in/*" element={<SignInPage />} />
+          <Route path="sign-up/*" element={<SignUpPage />} />
+          <Route path="shop" element={P(<Shop />)} />
+          <Route path="sale" element={P(<Sale />)} />
+          <Route path="product/:slug" element={P(<ProductDetail />)} />
+          <Route path="account" element={P(<Account />)} />
+          <Route path="*" element={<div className="container-x py-24 text-center" data-testid="not-found"><h1 className="font-serif text-4xl italic">Page not found</h1></div>} />
+        </Route>
+        <Route path="admin/login" element={<AdminLogin />} />
+        <Route path="admin" element={<AdminGate><AdminLayout /></AdminGate>}>
+          <Route index element={<Dashboard />} />
+          <Route path="products" element={<Products />} />
+          <Route path="products/:id" element={<ProductEditor />} />
+          <Route path="categories" element={<Categories />} />
+          <Route path="enquiries" element={<Enquiries />} />
+          <Route path="customers" element={<Customers />} />
+          <Route path="campaigns" element={<Campaigns />} />
+          <Route path="coupons" element={<Coupons />} />
+          <Route path="journal" element={<AdminJournal />} />
+          <Route path="content" element={<Content />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="audit" element={<Audit />} />
+          <Route path="system" element={<System />} />
+          <Route path="releases" element={<Releases />} />
+        </Route>
+      </Routes>
+      <Toaster position="top-center" />
     </BrowserRouter>
   );
 }
