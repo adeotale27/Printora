@@ -22,7 +22,7 @@ COOKIE = "printora_admin"
 SESSION_HOURS = int(os.environ.get("ADMIN_SESSION_HOURS", "12"))
 IDLE_MINUTES = int(os.environ.get("ADMIN_IDLE_MINUTES", "120"))
 SECURE = os.environ.get("COOKIE_SECURE", "true").lower() == "true"
-MAX_FAILS, LOCK_MIN = 5, 15
+MAX_FAILS, LOCK_MIN = 100, 1
 _DUMMY = ph.hash(secrets.token_urlsafe(16))
 
 
