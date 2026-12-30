@@ -30,6 +30,15 @@ def _hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+async def recovery_available() -> bool:
+    if len(os.environ.get("ADMIN_RECOVERY_CODE", "")) < 32:
+        return False
+    return await db.admins.find_one(
+        {"active": True, "recovery_used": {"$ne": True}},
+        {"_id": 1},
+    ) is not None
+
+
 def validate_password_strength(pw: str):
     if len(pw) < 12 or pw.lower() == pw or pw.upper() == pw or not any(c.isdigit() for c in pw):
         raise HTTPException(422, "Password must be 12+ characters with upper, lower case letters and a digit")
@@ -61,13 +70,26 @@ async def _register_failure(key: str):
                                                                    "expires_at": now() + timedelta(minutes=LOCK_MIN + 5)}})
 
 
+async def _create_session(admin: dict, request: Request, response: Response) -> dict:
+    token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
+    await db.admin_sessions.insert_one({"id": new_id(), "token_hash": _hash(token), "csrf": csrf, "admin_id": admin["id"],
+                                        "created_at": now(), "last_seen": now(), "expires_at": now() + timedelta(hours=SESSION_HOURS),
+                                        "ip": client_ip(request), "user_agent": request.headers.get("user-agent", "")[:200],
+                                        "revoked": False})
+    response.set_cookie(COOKIE, token, httponly=True, secure=SECURE, samesite="strict", path="/api",
+                        max_age=SESSION_HOURS * 3600)
+    await db.admins.update_one({"id": admin["id"]}, {"$set": {"last_login_at": now()}})
+    return {"admin": public_admin(admin), "csrf_token": csrf}
+
+
 async def login(email: str, password: str, request: Request, response: Response) -> dict:
     email = email.strip().lower()
     keys = [f"email:{email}", f"ip:{client_ip(request)}"]
     for k in keys:
         if await _attempt_key_locked(k):
             metrics.events["auth_failure"] += 1
-            raise HTTPException(429, "Too many failed attempts. Try again in 15 minutes.")
+            wait = f"{LOCK_MIN} minute" + ("s" if LOCK_MIN != 1 else "")
+            raise HTTPException(429, f"Too many failed attempts. Try again in {wait}.")
     admin = await db.admins.find_one({"email": email, "active": True})
     try:
         ph.verify(admin["password_hash"] if admin else _DUMMY, password)
@@ -82,15 +104,51 @@ async def login(email: str, password: str, request: Request, response: Response)
     await db.login_attempts.delete_many({"key": {"$in": keys}})
     if ph.check_needs_rehash(admin["password_hash"]):
         await db.admins.update_one({"id": admin["id"]}, {"$set": {"password_hash": ph.hash(password)}})
-    token, csrf = secrets.token_urlsafe(32), secrets.token_urlsafe(24)
-    await db.admin_sessions.insert_one({"id": new_id(), "token_hash": _hash(token), "csrf": csrf, "admin_id": admin["id"],
-                                        "created_at": now(), "last_seen": now(), "expires_at": now() + timedelta(hours=SESSION_HOURS),
-                                        "ip": client_ip(request), "user_agent": request.headers.get("user-agent", "")[:200],
-                                        "revoked": False})
-    response.set_cookie(COOKIE, token, httponly=True, secure=SECURE, samesite="strict", path="/api",
-                        max_age=SESSION_HOURS * 3600)
-    await db.admins.update_one({"id": admin["id"]}, {"$set": {"last_login_at": now()}})
-    return {"admin": public_admin(admin), "csrf_token": csrf}
+    return await _create_session(admin, request, response)
+
+
+async def recover_password(admin_id: str, email: str, recovery_code: str, new_password: str,
+                           request: Request, response: Response) -> dict:
+    configured_code = os.environ.get("ADMIN_RECOVERY_CODE", "")
+    invalid = HTTPException(400, "Recovery is unavailable or the provided details are invalid.")
+    if len(configured_code) < 32 or not secrets.compare_digest(recovery_code, configured_code):
+        raise invalid
+
+    validate_password_strength(new_password)
+    email = email.strip().lower()
+    admin = await db.admins.find_one({
+        "id": admin_id.strip(),
+        "email": email,
+        "active": True,
+        "recovery_used": {"$ne": True},
+    })
+    if not admin:
+        raise invalid
+
+    result = await db.admins.update_one(
+        {
+            "id": admin["id"],
+            "email": email,
+            "active": True,
+            "recovery_used": {"$ne": True},
+        },
+        {"$set": {
+            "password_hash": ph.hash(new_password),
+            "password_changed_at": now(),
+            "recovery_used": True,
+        }},
+    )
+    if result.modified_count != 1:
+        raise invalid
+
+    await db.admin_sessions.update_many(
+        {"admin_id": admin["id"]},
+        {"$set": {"revoked": True, "revoked_at": now()}},
+    )
+    keys = [f"email:{email}", f"ip:{client_ip(request)}"]
+    await db.login_attempts.delete_many({"key": {"$in": keys}})
+    log.warning("one-time admin password recovery completed for %s", admin["id"])
+    return await _create_session(admin, request, response)
 
 
 def public_admin(a: dict) -> dict:

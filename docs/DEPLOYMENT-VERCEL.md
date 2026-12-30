@@ -27,9 +27,10 @@ Vercel cold starts intentionally do not create indexes, bootstrap an admin, or s
 - Set `FRONTEND_URL` and `CORS_ORIGINS` to the frontend's exact HTTPS origin, without a trailing slash. This setup uses `https://printora-zrtd.vercel.app`.
 - Set `COOKIE_SECURE=true`.
 - With Clerk, set `CUSTOMER_AUTH_PROVIDER=clerk` and the Clerk production publishable and secret keys. Never put the secret key in frontend variables.
-- Admin sign-in at `/admin/login` uses the separate Printora admin account and session; it does not use Clerk. Five failed attempts for an email or IP trigger a 15-minute lockout.
+- Admin sign-in at `/admin/login` uses the separate Printora admin account and session; it does not use Clerk. The login endpoint limits requests by IP, and repeated failed credentials trigger the configured email/IP lockout.
 - If using your own Google OAuth instead, set `CUSTOMER_AUTH_PROVIDER=google`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Set `GOOGLE_REDIRECT_URI` to `https://printora-neon.vercel.app/api/auth/google/callback` and add that exact URI to the Google OAuth client's authorized redirect URIs.
 - Only set `ADMIN_EMAIL` and `ADMIN_BOOTSTRAP_PASSWORD` if the database has no admin record. Bootstrap does not change an existing admin account. Remove the bootstrap password from Vercel after the first admin is created.
+- For a one-time admin password recovery, temporarily set a random `ADMIN_RECOVERY_CODE` of at least 32 characters in the backend project's Production environment and redeploy. Find the admin ID in MongoDB Atlas under the `printora.admins` collection. At `/admin/login`, choose **Use one-time password reset** and provide the matching admin ID, email, recovery code, and a new password (12+ characters with uppercase, lowercase, and a digit). The reset revokes existing admin sessions and signs the admin in. Recovery is then disabled for that admin; remove `ADMIN_RECOVERY_CODE` from Vercel after use. The recovery code is a secret: keep it in the backend environment only.
 - Never set `CUSTOMER_TEST_TOKEN` in production.
 
 ### Cookie domain caveat

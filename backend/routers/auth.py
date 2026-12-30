@@ -21,9 +21,28 @@ class PasswordIn(BaseModel):
     new_password: str = Field(min_length=12, max_length=200)
 
 
+class AdminRecoveryIn(BaseModel):
+    admin_id: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+    recovery_code: str = Field(min_length=32, max_length=256)
+    new_password: str = Field(min_length=12, max_length=200)
+
+
 @router.post("/admin/auth/login", dependencies=[Depends(rate_limit("admin-login", 30, 900))])
 async def admin_login(body: LoginIn, request: Request, response: Response):
     return await admin_auth.login(body.email, body.password, request, response)
+
+
+@router.get("/admin/auth/recovery-status")
+async def admin_recovery_status():
+    return {"enabled": await admin_auth.recovery_available()}
+
+
+@router.post("/admin/auth/recover", dependencies=[Depends(rate_limit("admin-recovery", 5, 900))])
+async def admin_recover(body: AdminRecoveryIn, request: Request, response: Response):
+    return await admin_auth.recover_password(
+        body.admin_id, body.email, body.recovery_code, body.new_password, request, response
+    )
 
 
 @router.get("/admin/auth/me")
