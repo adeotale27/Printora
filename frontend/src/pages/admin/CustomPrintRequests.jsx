@@ -5,7 +5,8 @@ import { API, adminApi, errMsg, fmtDate } from "@/lib/api";
 import { Field, PageHeader, Pill, Table, Textarea } from "@/components/admin/ui";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
-const STATUSES = [["new", "New"], ["reviewing", "Reviewing"], ["quoted", "Quoted"], ["accepted", "Accepted"], ["closed", "Closed"]];
+const STATUSES = [["new", "Submitted"], ["reviewing", "Reviewing"], ["quoted", "Quoted"], ["approved", "Approved"], ["printing", "Printing"], ["shipped", "Shipped"], ["closed", "Closed"]];
+const STATUS_LABELS = { new: "Submitted", accepted: "Approved", reviewing: "Reviewing", quoted: "Quoted", approved: "Approved", printing: "Printing", shipped: "Shipped", closed: "Closed" };
 
 function RequestPanel({ request, onUpdated }) {
   const [status, setStatus] = useState(request.status);
@@ -59,6 +60,13 @@ function RequestPanel({ request, onUpdated }) {
       <Field label="Review status"><select className="admin-input" value={status} onChange={(event) => setStatus(event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
       <Field label="Internal note"><Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note about the review or follow-up" /></Field>
       <button className="btn-dark w-full py-2" onClick={save} data-testid="admin-custom-print-save">Save update</button>
+      {!!request.status_history?.length && <section className="border-t border-line pt-4" aria-label="Customer-visible request timeline">
+        <h3 className="mb-3 font-medium">Customer timeline</h3>
+        <ol className="space-y-2">{request.status_history.map((event, index) => <li key={`${event.status}-${event.at || index}`} className="flex items-start justify-between gap-3 text-xs">
+          <span>{STATUS_LABELS[event.status] || event.status}</span>
+          <span className="text-right text-charcoal/50">{event.at ? fmtDate(event.at) : "Date not recorded"}</span>
+        </li>)}</ol>
+      </section>}
       {!!request.notes?.length && <ul className="space-y-2 border-t border-line pt-4">{request.notes.map((item) => <li key={item.id} className="rounded bg-cream p-3 text-xs"><p>{item.text}</p><p className="mt-1 text-charcoal/50">{item.by} · {fmtDate(item.at)}</p></li>)}</ul>}
     </div>
   );
@@ -93,7 +101,7 @@ export default function CustomPrintRequests() {
           <td className="px-4 py-2">{item.customer_name}<p className="text-xs text-charcoal/50">{item.customer_email}</p></td>
           <td className="px-4 py-2">{item.object_name}</td>
           <td className="px-4 py-2">{item.quantity}</td>
-          <td className="px-4 py-2"><Pill s={item.status} /></td>
+          <td className="px-4 py-2"><Pill s={item.status === "new" ? "submitted" : item.status} /></td>
         </tr>)}
       </Table>
       {query.data && !query.data.items.length && <p className="mt-4 text-sm text-charcoal/60">No custom print requests found.</p>}

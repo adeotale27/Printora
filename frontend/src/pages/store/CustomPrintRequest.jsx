@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ImagePlus, Ruler, Sparkles, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import { api, errMsg } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
 
@@ -163,6 +164,7 @@ export default function CustomPrintRequest() {
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl">We’ll take it from here.</h1>
           <p className="mt-4 leading-relaxed text-charcoal/65">Your brief is with our studio. We’ll review the shape, materials and references, then get back to you with the next steps.</p>
           <p className="mt-6 inline-flex rounded-full border border-line bg-white px-4 py-2 text-sm">Reference <strong className="ml-2">{complete}</strong></p>
+          <Link to="/track-request" state={{ reference: complete, email: form.email }} className="btn-dark mx-auto mt-6">Track request progress <ArrowRight className="h-4 w-4" /></Link>
           <button className="btn-line mx-auto mt-8" onClick={() => { setComplete(""); setForm(initialForm); setColors([]); }}>Send another request</button>
         </div>
       </section>
@@ -304,6 +306,11 @@ export default function CustomPrintRequest() {
           <div className="mt-4 rounded-md border border-line p-6">
             <p className="eyebrow mb-2">What happens next</p>
             <p className="text-sm leading-relaxed text-charcoal/65">The studio checks your brief, follows up if anything needs clarifying, then shares a quote and estimated turnaround. Printing starts only after you approve.</p>
+          </div>
+          <div className="mt-4 rounded-md border border-line p-6">
+            <p className="eyebrow mb-2">Already sent a request?</p>
+            <p className="text-sm leading-relaxed text-charcoal/65">Check its current stage with your reference and email.</p>
+            <Link to="/track-request" className="mt-3 inline-flex items-center gap-2 text-sm font-medium underline">Track a request <ArrowRight className="h-4 w-4" /></Link>
           </div>
         </aside>
       </div>

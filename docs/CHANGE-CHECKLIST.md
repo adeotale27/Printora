@@ -7,6 +7,7 @@ Use this for every feature, fix, refactor, dependency update, or data/model chan
 - [ ] Read [README.md](../README.md) and [ARCHITECTURE.md](../ARCHITECTURE.md); inspect the relevant implementation, callers, and tests.
 - [ ] Trace the end-to-end path affected: React route/component → `/api` request → FastAPI router → service/storage/database, including auth boundaries.
 - [ ] Record the intended behavior, affected layers, compatibility constraints, and any migration or rollback requirement.
+- [ ] For customer status or workflow changes, verify every public stage, terminal state, privacy check, admin status update and legacy-status alias.
 - [ ] Check existing patterns and avoid introducing a second implementation of an existing helper.
 
 ## While implementing
@@ -20,12 +21,15 @@ Use this for every feature, fix, refactor, dependency update, or data/model chan
 ## Version history
 
 - [ ] Keep the implementation in Git: use a descriptive branch and reviewable commit/PR; never treat the in-app summary as a substitute for source control.
-- [ ] Update [CHANGELOG.md](../CHANGELOG.md) with a brief dated entry: what changed and why. Use the format below so the admin release screen can display it.
-- [ ] Set/review the semantic version and deployment notes when preparing an actual release; do not assign a released version to unreleased work.
+- [ ] Keep [CHANGELOG.md](../CHANGELOG.md) and [backend/CHANGELOG.md](../backend/CHANGELOG.md) synchronized; Vercel packages the backend copy.
+- [ ] Keep [VERSION](../VERSION) and [backend/VERSION](../backend/VERSION) synchronized; the backend release test checks both copies.
+- [ ] Group release notes under standard `Added`, `Changed`, `Fixed`, `Security`, `Deprecated`, or `Removed` headings. Include a short `**Why:**` for admin-facing summaries.
+- [ ] Keep pending work under one `Unreleased` section. When preparing a real release, move those notes under a dated semantic version and update both version files.
 
 ```md
-## [Unreleased] - YYYY-MM-DD
-- **Changed:** One short user-visible or technical change. **Why:** The problem or benefit.
+## [Unreleased]
+### Added
+- One concise change. **Why:** The user benefit or problem solved.
 ```
 
 ## Before merging or deploying

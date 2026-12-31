@@ -17,6 +17,7 @@ from core.db import db, db_snapshot, ping
 from core.observability import metrics
 from core.util import clean, new_id, now, plain, reject_operators, safe_regex, slugify
 from services import fx, settings as settings_svc
+from services.custom_print_requests import normalize_custom_print_status
 from services import media
 from services.admin_auth import require_admin
 from services.audit import log_action
@@ -265,7 +266,7 @@ async def contact_messages():
     return clean(await db.contact_messages.find({}, {"_id": 0}).sort("created_at", -1).limit(200).to_list(200))
 
 
-CUSTOM_PRINT_STATUSES = ("new", "reviewing", "quoted", "accepted", "closed")
+CUSTOM_PRINT_STATUSES = ("new", "reviewing", "quoted", "approved", "printing", "shipped", "accepted", "closed")
 
 
 @router.get("/custom-print-requests", dependencies=ADMIN)
@@ -277,7 +278,7 @@ async def custom_print_requests(
 ):
     query: dict[str, Any] = {}
     if status in CUSTOM_PRINT_STATUSES:
-        query["status"] = status
+        query["status"] = {"$in": ["approved", "accepted"]} if status == "approved" else status
     if q:
         query["$or"] = [
             {"reference": safe_regex(q)},
@@ -287,7 +288,14 @@ async def custom_print_requests(
         ]
     total = await db.custom_print_requests.count_documents(query)
     docs = await db.custom_print_requests.find(query, {"_id": 0}).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size).to_list(page_size)
-    counts = {value: await db.custom_print_requests.count_documents({"status": value}) for value in CUSTOM_PRINT_STATUSES}
+    for doc in docs:
+        doc["status"] = normalize_custom_print_status(doc["status"])
+    counts = {
+        value: await db.custom_print_requests.count_documents({"status": value})
+        for value in CUSTOM_PRINT_STATUSES
+        if value != "accepted"
+    }
+    counts["approved"] = await db.custom_print_requests.count_documents({"status": {"$in": ["approved", "accepted"]}})
     return clean({"items": docs, "total": total, "page": page, "pages": max(1, -(-total // page_size)), "counts": counts})
 
 
@@ -301,17 +309,29 @@ async def update_custom_print_request(request_id: str, body: CustomPrintRequestU
     request_doc = await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0})
     if not request_doc:
         raise HTTPException(404, "Custom print request not found")
-    update: dict[str, Any] = {"updated_at": now()}
+    updated_at = now()
+    update: dict[str, Any] = {"updated_at": updated_at}
     push = {}
     if body.status:
-        update["status"] = body.status
+        status = normalize_custom_print_status(body.status)
+        previous_status = normalize_custom_print_status(request_doc["status"])
+        update["status"] = status
+        if status != previous_status:
+            history = request_doc.get("status_history") or [{"status": "new", "at": request_doc.get("created_at")}]
+            if not request_doc.get("status_history") and previous_status != "new":
+                history.append({"status": previous_status, "at": None})
+            events = list(history)
+            events.append({"status": status, "at": updated_at})
+            push["status_history"] = {"$each": events} if not request_doc.get("status_history") else events[-1]
     if body.note:
         push["notes"] = {"id": new_id(), "text": plain(body.note, 2000), "by": admin["email"], "at": now()}
     operation = {"$set": update} | ({"$push": push} if push else {})
     await db.custom_print_requests.update_one({"id": request_id}, operation)
     await log_action(admin, "custom_print_request.update", "custom_print_request", request_id,
                      {"status": request_doc["status"]}, {key: value for key, value in update.items() if key != "updated_at"} | push)
-    return clean(await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0}))
+    updated_doc = await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0})
+    updated_doc["status"] = normalize_custom_print_status(updated_doc["status"])
+    return clean(updated_doc)
 
 
 @router.get("/custom-print-requests/{request_id}/images/{asset_id}/{size}")

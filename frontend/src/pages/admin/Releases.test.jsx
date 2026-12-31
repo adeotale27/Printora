@@ -14,7 +14,7 @@ const response = {
     id: "d1", created_at: "2026-12-30T12:00:00Z", version: "0.3.0", commit_sha: "fedcba987654",
     status: "succeeded", notes: "Previous release",
   }],
-  changelog: "# Changelog\n## [0.4.0] - 2026-12-30\n- **Changed:** Show deployed versions. **Why:** Operators can track releases.",
+  changelog: "# Changelog\n## [0.4.0] - 2026-12-30\n### Changed\n- Show deployed versions. **Why:** Operators can track releases.",
 };
 
 const mountReleases = async () => {

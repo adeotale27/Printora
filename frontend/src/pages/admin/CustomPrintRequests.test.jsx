@@ -48,6 +48,9 @@ describe("Admin custom print requests", () => {
     await act(async () => container.querySelector('[data-testid="admin-custom-print-row-CPR-204"]').click());
     expect(container.textContent).toContain("Desk organizer");
     const selects = container.querySelectorAll("select");
+    expect(Array.from(selects[selects.length - 1].options).map((option) => option.value)).toEqual([
+      "new", "reviewing", "quoted", "approved", "printing", "shipped", "closed",
+    ]);
     await change(selects[selects.length - 1], "reviewing");
     const note = container.querySelector("textarea");
     await act(async () => {

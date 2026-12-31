@@ -16,11 +16,13 @@ const renderNotes = async (changelog) => {
 test("renders concise dated change and reason notes while keeping full history collapsed", async () => {
   const { container, unmount } = await renderNotes([
     "# Changelog",
-    "## [Unreleased] - 2026-12-31",
-    "- **Changed:** Added a dated admin summary. **Why:** Admins can scan updates quickly.",
+    "## [0.3.0] - 2026-12-31",
+    "### Added",
+    "- Added a dated admin summary. **Why:** Admins can scan updates quickly.",
   ].join("\n"));
 
   expect(container.querySelector('[data-testid="admin-changelog"]').textContent).toContain("Admins can scan updates quickly.");
+  expect(container.querySelector('[data-testid="admin-changelog"]').textContent).toContain("Added:");
   expect(container.querySelector('[data-testid="admin-full-changelog"]').closest("details").open).toBe(false);
   expect(container.textContent).toContain("2026-12-31");
   await unmount();

@@ -1,28 +1,33 @@
 import { parseAdminReleaseNotes } from "./releaseNotes";
 
 describe("parseAdminReleaseNotes", () => {
-  test("extracts dated change and reason entries from version sections", () => {
+  test("extracts categorized notes from the latest dated release only", () => {
     const notes = parseAdminReleaseNotes([
       "# Changelog",
-      "## [Unreleased] - 2026-12-31",
-      "- **Changed:** Added a concise admin release summary. **Why:** Admins can scan updates quickly.",
+      "## [0.3.0] - 2026-12-31",
+      "### Added",
+      "- Added concise admin release summaries. **Why:** Admins can scan updates quickly.",
+      "### Fixed",
+      "- Missing release metadata now uses Vercel's commit details.",
       "## [0.2.0] - 2026-12-29",
-      "- **Changed:** Older release summary. **Why:** Keep old history available.",
+      "### Changed",
+      "- Older release summary. **Why:** Keep old history available.",
     ].join("\n"));
 
     expect(notes).toEqual([
-      { version: "Unreleased", date: "2026-12-31", changed: "Added a concise admin release summary.", why: "Admins can scan updates quickly." },
-      { version: "0.2.0", date: "2026-12-29", changed: "Older release summary.", why: "Keep old history available." },
+      { version: "0.3.0", date: "2026-12-31", category: "Added", changed: "Added concise admin release summaries.", why: "Admins can scan updates quickly." },
+      { version: "0.3.0", date: "2026-12-31", category: "Fixed", changed: "Missing release metadata now uses Vercel's commit details.", why: "" },
     ]);
   });
 
-  test("ignores notes without a dated version heading or both required fields", () => {
+  test("ignores notes without a dated release or a change category", () => {
     const notes = parseAdminReleaseNotes([
-      "- **Changed:** Not inside a dated release. **Why:** Ignore it.",
-      "## [Unreleased]",
-      "- **Changed:** No date. **Why:** Ignore it.",
+      "- Added note outside a release.",
+      "## [0.3.0]",
+      "### Added",
+      "- Missing release date.",
       "## [0.2.0] - 2026-12-29",
-      "- **Changed:** Missing reason.",
+      "- Missing category.",
     ].join("\n"));
 
     expect(notes).toEqual([]);

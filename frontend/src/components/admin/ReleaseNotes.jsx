@@ -11,8 +11,8 @@ export const ReleaseNotes = ({ changelog = "" }) => {
             {notes.map((note, index) => (
               <li key={`${note.version}-${note.date}-${index}`} className="py-3 first:pt-0 last:pb-0">
                 <p className="mb-1 text-xs text-charcoal/50">{note.version} · {note.date}</p>
-                <p className="text-sm"><span className="font-medium">Changed:</span> {note.changed}</p>
-                <p className="mt-1 text-xs text-charcoal/60"><span className="font-medium">Why:</span> {note.why}</p>
+                <p className="text-sm"><span className="font-medium">{note.category}:</span> {note.changed}</p>
+                {note.why && <p className="mt-1 text-xs text-charcoal/60"><span className="font-medium">Why:</span> {note.why}</p>}
               </li>
             ))}
           </ul>

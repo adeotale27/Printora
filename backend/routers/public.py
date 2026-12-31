@@ -1,6 +1,7 @@
 """Public (anonymous) endpoints: brand, content, home catalogue, journal, contact, health and images."""
 import asyncio
 import math
+import secrets
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, EmailStr, Field
@@ -11,6 +12,7 @@ from core.util import clean, new_id, now, plain
 from services import media
 from services.catalog import CURRENCY_COOKIE, card, categories_map, price_context, resolve_currency
 from services.customer_auth import SECURE
+from services.custom_print_requests import custom_print_tracking_payload
 from services.pricing import CURRENCIES
 from services.settings import get_content, get_settings
 
@@ -104,6 +106,25 @@ async def contact(body: ContactIn):
     return {"ok": True, "id": doc["id"]}
 
 
+class CustomPrintRequestTrackIn(BaseModel):
+    reference: str = Field(min_length=5, max_length=40)
+    email: EmailStr
+
+
+@router.post("/public/custom-print-requests/track", dependencies=[Depends(rate_limit("custom-print-request-track", 10, 3600))])
+async def track_custom_print_request(body: CustomPrintRequestTrackIn):
+    reference = plain(body.reference, 40).upper()
+    request_doc = await db.custom_print_requests.find_one({"reference": reference}, {"_id": 0})
+    supplied_email = str(body.email).casefold().encode("utf-8")
+    stored_email = str((request_doc or {}).get("customer_email", "")).casefold().encode("utf-8")
+    if not request_doc or not secrets.compare_digest(stored_email, supplied_email):
+        raise HTTPException(404, "Request not found. Check the reference and email and try again.")
+    try:
+        return clean(custom_print_tracking_payload(request_doc))
+    except ValueError as error:
+        raise HTTPException(500, "Request status is unavailable. Please contact the studio.") from error
+
+
 CUSTOM_PRINT_MATERIALS = {"PLA", "PETG", "ABS", "TPU", "Resin", "Not sure"}
 CUSTOM_PRINT_FINISHES = {"Matte", "Smooth", "Gloss", "Not sure"}
 CUSTOM_PRINT_TIMELINES = {"Flexible", "Within 2 weeks", "Within a month", "No rush"}
@@ -186,7 +207,7 @@ async def custom_print_request(
     created = now()
     doc = {
         "id": request_id,
-        "reference": f"CP-{request_id[-8:].upper()}",
+        "reference": f"CP-{request_id.replace('-', '')[-16:].upper()}",
         "customer_name": customer_name,
         "customer_email": str(email),
         "customer_phone": plain(phone, 40),
@@ -212,6 +233,7 @@ async def custom_print_request(
         "budget_currency": budget_currency,
         "reference_media_ids": media_ids,
         "status": "new",
+        "status_history": [{"status": "new", "at": created}],
         "notes": [],
         "created_at": created,
         "updated_at": created,

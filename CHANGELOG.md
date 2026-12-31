@@ -1,10 +1,20 @@
 # Changelog
 All notable changes follow [Keep a Changelog](https://keepachangelog.com) and semantic versioning. Each release is tagged `vX.Y.Z` in Git.
 
-## [Unreleased] - 2026-12-31
-- **Changed:** Added short dated change notes to the admin release screen. **Why:** Admins can see what changed and why without scanning full commit history.
-- **Changed:** Added mobile storefront navigation and compact shopping controls. **Why:** Make browsing and key actions easier on phone screens.
-- **Changed:** Added frontend and backend coverage reporting with focused release-history regression tests. **Why:** Catch regressions and expose uncovered code instead of relying on builds alone.
+## [0.3.0] - 2026-12-31
+### Added
+- Custom 3D-print requests with project details, reference images, dimensions, and colour preferences. **Why:** Help customers explain made-to-order ideas clearly.
+- Customer-facing custom-print status timelines with submitted, reviewing, quoted, approved, printing and shipped stages, plus private reference-and-email lookup. **Why:** Keep customers informed after the studio receives a 3D-print brief.
+- First-party email/password accounts alongside optional Google sign-in. **Why:** Let customers use the store without a third-party identity service.
+- Concise, dated release notes in the admin area. **Why:** Make changes and their purpose easy to scan.
+- Frontend and backend coverage gates of at least 80%. **Why:** Catch regressions and keep new work testable.
+
+### Changed
+- Mobile navigation and shopping controls for smaller screens. **Why:** Make browsing and key actions easier on phones.
+- Vercel release metadata now uses the backend project root and deployment-provided commit details. **Why:** Keep release information accurate in split frontend/backend deployments.
+
+### Fixed
+- Deployment history recording now handles Vercel production releases idempotently and exposes recording failures. **Why:** Avoid silently losing release history while clearly identifying first-seen timestamps.
 
 ## [0.2.0] - 2026-12-29
 ### Added

@@ -1,5 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { MemoryRouter } from "react-router-dom";
 import { api } from "@/lib/api";
 import CustomPrintRequest from "./CustomPrintRequest";
 
@@ -11,7 +12,7 @@ const mountRequest = async () => {
   const container = document.createElement("div");
   const root = createRoot(container);
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  await act(async () => root.render(<CustomPrintRequest />));
+  await act(async () => root.render(<MemoryRouter><CustomPrintRequest /></MemoryRouter>));
   return { container, root };
 };
 const setInput = (container, testid, value) => {
@@ -47,6 +48,7 @@ describe("CustomPrintRequest page", () => {
     await act(async () => mounted.container.querySelector('[data-testid="custom-print-form"]').dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
     expect(api.post).toHaveBeenCalledWith("/public/custom-print-requests", expect.any(FormData));
     expect(mounted.container.querySelector('[data-testid="custom-print-success"]').textContent).toContain("CPR-123");
+    expect(mounted.container.querySelector('a[href="/track-request"]').textContent).toContain("Track request progress");
     await act(async () => mounted.root.unmount());
   });
 
