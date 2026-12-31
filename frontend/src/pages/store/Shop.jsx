@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
 import { ProductCard, ProductGrid, CardSkeleton } from "@/components/store/ProductCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { trackEvent } from "@/lib/analytics";
 
 const ALL = "__all";
 const Filter = ({ label, value, onChange, options, testid }) => (
@@ -26,7 +27,15 @@ export default function Shop({ saleOnly = false }) {
   const set = (k, v) => { const n = new URLSearchParams(sp); v ? n.set(k, v) : n.delete(k); if (k !== "page") n.delete("page"); setSp(n); };
   const [q, setQ] = useState(get("q"));
   const activeFilterCount = ["category", "material", "colour", "availability", "min", "max", "sale"].filter((key) => get(key)).length;
-  useEffect(() => { const t = setTimeout(() => q !== get("q") && set("q", q), 350); return () => clearTimeout(t); }, [q]); // eslint-disable-line
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (q !== get("q")) {
+        set("q", q);
+        if (q.trim()) trackEvent("store.search", { query: q.trim(), sale_only: saleOnly });
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]); // eslint-disable-line
   const facets = useQuery({ queryKey: ["catalog", "facets"], queryFn: () => api.get("/catalog/facets").then((r) => r.data) });
   const params = { q: get("q"), category: get("category"), material: get("material"), colour: get("colour"), availability: get("availability"),
     sort: get("sort") || "featured", page: get("page") || 1, min_price: get("min") || undefined, max_price: get("max") || undefined, sale_only: saleOnly || get("sale") === "1" };

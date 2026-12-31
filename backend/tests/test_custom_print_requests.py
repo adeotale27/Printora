@@ -9,7 +9,7 @@ from fastapi import HTTPException
 os.environ.setdefault("MONGO_URL", "mongodb://localhost:27017")
 os.environ.setdefault("DB_NAME", "printora_test")
 
-from routers import admin_ops, public
+from routers import admin_ops, catalog, public
 from routers.admin_ops import CustomPrintRequestUpdate
 from services import media
 
@@ -61,6 +61,7 @@ def request_values(**overrides):
         "finish": "Matte",
         "timeline": "Flexible",
         "budget": "not_sure",
+        "user": None,
         "request": SimpleNamespace(cookies={"printora_currency": "USD"}),
         "reference_images": None,
     }
@@ -240,3 +241,59 @@ def test_custom_print_reference_images_are_not_public(monkeypatch):
         asyncio.run(media.read_image("private-reference-id", "thumb"))
 
     assert error.value.status_code == 404
+
+
+def test_account_address_save_sets_first_address_as_default(monkeypatch):
+    class FakeUsers:
+        async def update_one(self, query, operation):
+            assert query == {"id": "customer-1"}
+            assert operation["$set"]["addresses"][0]["is_default"] is True
+
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(users=FakeUsers()))
+    user = {"id": "customer-1", "addresses": []}
+    body = catalog.AddressIn(
+        label="Home",
+        recipient="Asha",
+        phone="",
+        line1="12 Studio Road",
+        line2="",
+        city="Mumbai",
+        state="Maharashtra",
+        postal_code="400001",
+        country="India",
+        is_default=False,
+    )
+
+    address = asyncio.run(catalog.add_address(body, user))
+
+    assert address["label"] == "Home"
+    assert address["is_default"] is True
+
+
+def test_account_custom_print_requests_are_isolated_by_customer(monkeypatch):
+    class FakeCustomPrintRequests:
+        def find(self, query, projection):
+            assert query["$or"][0]["customer_id"] == "customer-1"
+            return FakeCursor()
+
+    class FakeCursor:
+        def sort(self, *_args):
+            return self
+
+        def limit(self, *_args):
+            return self
+
+        async def to_list(self, *_args):
+            return [{
+                "id": "r-1",
+                "customer_id": "customer-1",
+                "object_name": "Desk organiser",
+                "reference": "CP-TEST",
+                "status": "printing",
+            }]
+
+    monkeypatch.setattr(catalog, "db", SimpleNamespace(custom_print_requests=FakeCustomPrintRequests()))
+
+    result = asyncio.run(catalog.my_custom_print_requests({"id": "customer-1", "email": "asha@example.com"}))
+
+    assert result[0]["object_name"] == "Desk organiser"

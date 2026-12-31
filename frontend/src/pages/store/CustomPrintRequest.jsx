@@ -3,6 +3,7 @@ import { ArrowRight, Check, ImagePlus, Ruler, Sparkles, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api, errMsg } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
+import { trackEvent } from "@/lib/analytics";
 
 const PALETTE = [
   ["Ivory", "#F2EEE6"], ["Charcoal", "#343330"], ["Sand", "#C8B99C"],
@@ -89,6 +90,13 @@ export default function CustomPrintRequest() {
 
   useEffect(() => { imagesRef.current = images; }, [images]);
   useEffect(() => () => imagesRef.current.forEach(({ preview }) => URL.revokeObjectURL(preview)), []);
+  useEffect(() => {
+    const started = form.objectName || form.description;
+    if (!started || complete) return;
+    const handleUnload = () => trackEvent("custom_print.request_abandoned", { has_object_name: !!form.objectName, has_description: !!form.description });
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [form.objectName, form.description, complete]);
 
   const addImages = async (event) => {
     const selected = Array.from(event.target.files || []);
@@ -146,6 +154,7 @@ export default function CustomPrintRequest() {
     try {
       const response = await api.post("/public/custom-print-requests", data);
       setComplete(response.data.reference);
+      trackEvent("custom_print.request_submitted", { reference: response.data.reference });
       images.forEach(({ preview }) => URL.revokeObjectURL(preview));
       setImages([]);
     } catch (issue) {
@@ -314,6 +323,17 @@ export default function CustomPrintRequest() {
           </div>
         </aside>
       </div>
+      <section className="border-t border-line py-12 sm:py-16" aria-labelledby="custom-print-faq-title">
+        <div className="container-x grid gap-8 lg:grid-cols-[250px_1fr]">
+          <div><p className="eyebrow mb-2">Before you start</p><h2 id="custom-print-faq-title" className="font-serif text-3xl">Materials & delivery</h2></div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <article className="rounded-md border border-line bg-white p-5"><h3 className="font-medium">Which material is best?</h3><p className="mt-2 text-sm leading-relaxed text-charcoal/65">PLA suits decorative objects, PETG or ABS may suit tougher parts, TPU suits flexibility, and resin suits fine detail. Final suitability is confirmed by the studio.</p></article>
+            <article className="rounded-md border border-line bg-white p-5"><h3 className="font-medium">How long does it take?</h3><p className="mt-2 text-sm leading-relaxed text-charcoal/65">Most requests are reviewed before a quote is confirmed. Printing commonly follows the approved quote, then packing and delivery depend on location and courier availability.</p></article>
+            <article className="rounded-md border border-line bg-white p-5"><h3 className="font-medium">Do you print food-safe or load-bearing parts?</h3><p className="mt-2 text-sm leading-relaxed text-charcoal/65">Every use case is reviewed separately. Contact us for safety-critical, waterproof, outdoor, heat, food or weight-bearing requirements.</p></article>
+            <article className="rounded-md border border-line bg-white p-5"><h3 className="font-medium">Will I approve the quote first?</h3><p className="mt-2 text-sm leading-relaxed text-charcoal/65">Yes. You receive an estimated scope and quote before printing starts. If measurements or feasibility change, the studio will confirm the revised plan.</p></article>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

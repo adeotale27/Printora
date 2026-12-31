@@ -11,9 +11,20 @@ const STATUS_LABELS = { new: "Submitted", accepted: "Approved", reviewing: "Revi
 function RequestPanel({ request, onUpdated }) {
   const [status, setStatus] = useState(request.status);
   const [note, setNote] = useState("");
+  const [priority, setPriority] = useState(request.priority || "normal");
+  const [assignedTo, setAssignedTo] = useState(request.assigned_to || "");
+  const [quoteAmount, setQuoteAmount] = useState(request.quote?.amount_minor ? String(request.quote.amount_minor / 100) : "");
+  const [quoteCurrency, setQuoteCurrency] = useState(request.quote?.currency || "INR");
+  const [quoteValidUntil, setQuoteValidUntil] = useState(request.quote?.valid_until ? String(request.quote.valid_until).slice(0, 10) : "");
+  const [quoteNote, setQuoteNote] = useState(request.quote?.note || "");
   const save = async () => {
     try {
-      const { data } = await adminApi.patch(`/custom-print-requests/${request.id}`, { status, note: note || null });
+      const body = { status, priority, assigned_to: assignedTo || null, note: note || null };
+      if (quoteAmount) body.quote_amount_minor = Math.round(Number(quoteAmount) * 100);
+      if (quoteAmount) body.quote_currency = quoteCurrency;
+      if (quoteAmount && quoteValidUntil) body.quote_valid_until = `${quoteValidUntil}T23:59:59Z`;
+      if (quoteAmount) body.quote_note = quoteNote;
+      const { data } = await adminApi.patch(`/custom-print-requests/${request.id}`, body);
       toast.success("Custom print request updated");
       setNote("");
       onUpdated(data);
@@ -58,6 +69,19 @@ function RequestPanel({ request, onUpdated }) {
         </a>)}</div>
       </div>}
       <Field label="Review status"><select className="admin-input" value={status} onChange={(event) => setStatus(event.target.value)}>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Priority"><select className="admin-input" value={priority} onChange={(event) => setPriority(event.target.value)}><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select></Field>
+        <Field label="Assigned to"><input className="admin-input" value={assignedTo} onChange={(event) => setAssignedTo(event.target.value)} placeholder="Team member or email" /></Field>
+      </div>
+      <section className="rounded border border-line bg-white p-4" aria-label="Quote builder">
+        <h3 className="mb-3 font-medium">Quote builder</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Amount"><input type="number" min="0" step="0.01" className="admin-input" value={quoteAmount} onChange={(event) => setQuoteAmount(event.target.value)} /></Field>
+          <Field label="Currency"><select className="admin-input" value={quoteCurrency} onChange={(event) => setQuoteCurrency(event.target.value)}>{["INR","USD","EUR","GBP","AED"].map((code) => <option key={code}>{code}</option>)}</select></Field>
+          <Field label="Valid until"><input type="date" className="admin-input" value={quoteValidUntil} onChange={(event) => setQuoteValidUntil(event.target.value)} /></Field>
+          <Field label="Customer note"><Textarea rows={3} value={quoteNote} onChange={(event) => setQuoteNote(event.target.value)} placeholder="Materials, finish, delivery or approval details" /></Field>
+        </div>
+      </section>
       <Field label="Internal note"><Textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Add a note about the review or follow-up" /></Field>
       <button className="btn-dark w-full py-2" onClick={save} data-testid="admin-custom-print-save">Save update</button>
       {!!request.status_history?.length && <section className="border-t border-line pt-4" aria-label="Customer-visible request timeline">
@@ -75,27 +99,57 @@ function RequestPanel({ request, onUpdated }) {
 export default function CustomPrintRequests() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState("");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
+  const [checkedIds, setCheckedIds] = useState([]);
+  const [bulkStatus, setBulkStatus] = useState("");
+  const [bulkPriority, setBulkPriority] = useState("");
+  const [bulkAssignment, setBulkAssignment] = useState("");
   const query = useQuery({
-    queryKey: ["admin", "custom-print-requests", { q, status, page }],
-    queryFn: () => adminApi.get("/custom-print-requests", { params: { q, status, page } }).then((response) => response.data),
+    queryKey: ["admin", "custom-print-requests", { q, status, priorityFilter, page }],
+    queryFn: () => adminApi.get("/custom-print-requests", { params: { q, status, priority: priorityFilter, page } }).then((response) => response.data),
   });
   const refreshSelected = async (updated) => {
     const result = await query.refetch();
     setSelected(result.data?.items.find((item) => item.id === updated.id) || updated);
+  };
+  const runBulkUpdate = async () => {
+    if (!checkedIds.length) return;
+    try {
+      await adminApi.post("/custom-print-requests/bulk", {
+        ids: checkedIds,
+        status: bulkStatus || null,
+        priority: bulkPriority || null,
+        assigned_to: bulkAssignment || null,
+      });
+      toast.success(`${checkedIds.length} request${checkedIds.length === 1 ? "" : "s"} updated`);
+      setCheckedIds([]);
+      query.refetch();
+    } catch (error) {
+      toast.error(errMsg(error));
+    }
   };
   return (
     <div>
       <PageHeader title="Custom print requests" sub="Review briefs, reference images and follow-up notes from customers." />
       <div className="mb-4 flex flex-wrap gap-2">
         <input className="admin-input max-w-xs" placeholder="Search reference, object or customer" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} data-testid="admin-custom-print-search" />
+        <select className="admin-input w-auto" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} aria-label="Filter by priority"><option value="">All priorities</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select>
         {[["", "All"], ...STATUSES].map(([value, label]) => <button key={value} onClick={() => { setStatus(value); setPage(1); }} className={`rounded-full px-3 py-1.5 text-xs ${status === value ? "bg-charcoal text-ivory" : "border border-line bg-white"}`}>
           {label}{value && query.data ? ` (${query.data.counts[value] || 0})` : ""}
         </button>)}
       </div>
-      <Table head={["Reference", "Date", "Customer", "Object", "Quantity", "Status"]} testid="admin-custom-print-table">
+      {checkedIds.length > 0 && <div className="mb-4 flex flex-wrap items-end gap-2 rounded-md border border-line bg-white p-3" data-testid="admin-custom-print-bulk">
+        <span className="mr-1 py-2 text-xs font-medium">{checkedIds.length} selected</span>
+        <select className="admin-input w-auto" value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)} aria-label="Bulk status"><option value="">Status unchanged</option>{STATUSES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        <select className="admin-input w-auto" value={bulkPriority} onChange={(event) => setBulkPriority(event.target.value)} aria-label="Bulk priority"><option value="">Priority unchanged</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+        <input className="admin-input w-auto" value={bulkAssignment} onChange={(event) => setBulkAssignment(event.target.value)} placeholder="Assignment" aria-label="Bulk assignment" />
+        <button type="button" className="btn-dark py-2" onClick={runBulkUpdate}>Apply</button>
+      </div>}
+      <Table head={["", "Reference", "Date", "Customer", "Object", "Quantity", "Status"]} testid="admin-custom-print-table">
         {query.data?.items.map((item) => <tr key={item.id} onClick={() => setSelected(item)} className="cursor-pointer hover:bg-cream/40" data-testid={`admin-custom-print-row-${item.reference}`}>
+          <td className="px-4 py-2"><input type="checkbox" aria-label={`Select ${item.reference}`} checked={checkedIds.includes(item.id)} onClick={(event) => event.stopPropagation()} onChange={(event) => setCheckedIds((ids) => event.target.checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))} /></td>
           <td className="px-4 py-2 font-mono text-xs">{item.reference}</td>
           <td className="px-4 py-2 text-xs">{fmtDate(item.created_at)}</td>
           <td className="px-4 py-2">{item.customer_name}<p className="text-xs text-charcoal/50">{item.customer_email}</p></td>

@@ -273,12 +273,15 @@ CUSTOM_PRINT_STATUSES = ("new", "reviewing", "quoted", "approved", "printing", "
 async def custom_print_requests(
     q: str = "",
     status: str = "",
+    priority: str = "",
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
 ):
     query: dict[str, Any] = {}
     if status in CUSTOM_PRINT_STATUSES:
         query["status"] = {"$in": ["approved", "accepted"]} if status == "approved" else status
+    if priority in ("normal", "high", "urgent"):
+        query["priority"] = priority
     if q:
         query["$or"] = [
             {"reference": safe_regex(q)},
@@ -302,6 +305,49 @@ async def custom_print_requests(
 class CustomPrintRequestUpdate(BaseModel):
     status: Literal[CUSTOM_PRINT_STATUSES] | None = None
     note: str | None = Field(None, max_length=2000)
+    priority: Literal["normal", "high", "urgent"] | None = None
+    assigned_to: str | None = Field(None, max_length=120)
+    quote_amount_minor: int | None = Field(None, ge=0)
+    quote_currency: str | None = Field(None, min_length=3, max_length=3)
+    quote_valid_until: datetime | None = None
+    quote_note: str | None = Field(None, max_length=2000)
+
+
+class CustomPrintRequestBulkUpdate(BaseModel):
+    ids: list[str] = Field(min_length=1, max_length=100)
+    status: Literal[CUSTOM_PRINT_STATUSES] | None = None
+    priority: Literal["normal", "high", "urgent"] | None = None
+    assigned_to: str | None = Field(None, max_length=120)
+
+
+@router.post("/custom-print-requests/bulk", dependencies=ADMIN)
+async def bulk_custom_print_request_update(body: CustomPrintRequestBulkUpdate, admin=Depends(require_admin)):
+    updated = 0
+    update: dict[str, Any] = {"updated_at": now()}
+    if body.status:
+        update["status"] = normalize_custom_print_status(body.status)
+    if body.priority:
+        update["priority"] = body.priority
+    if body.assigned_to is not None:
+        update["assigned_to"] = plain(body.assigned_to, 120)
+    if len(update) == 1:
+        raise HTTPException(422, "Choose a status, priority or assignment")
+    for request_id in body.ids:
+        operation = {"$set": update}
+        if body.status:
+            existing = await db.custom_print_requests.find_one({"id": request_id}, {"_id": 0, "status": 1, "status_history": 1, "created_at": 1})
+            if existing:
+                previous = normalize_custom_print_status(existing.get("status", "new"))
+                new_status = normalize_custom_print_status(body.status)
+                if previous != new_status:
+                    history = list(existing.get("status_history") or [{"status": "new", "at": existing.get("created_at")}])
+                    history.append({"status": new_status, "at": now()})
+                    operation["$set"]["status_history"] = history
+        result = await db.custom_print_requests.update_one({"id": request_id}, operation)
+        updated += result.matched_count
+    await log_action(admin, "custom_print_request.bulk_update", "custom_print_request", ",".join(body.ids),
+                     None, update)
+    return {"ok": True, "updated": updated}
 
 
 @router.patch("/custom-print-requests/{request_id}")
@@ -312,6 +358,20 @@ async def update_custom_print_request(request_id: str, body: CustomPrintRequestU
     updated_at = now()
     update: dict[str, Any] = {"updated_at": updated_at}
     push = {}
+    if body.priority:
+        update["priority"] = body.priority
+    if body.assigned_to is not None:
+        update["assigned_to"] = plain(body.assigned_to, 120)
+    if body.quote_amount_minor is not None:
+        if body.quote_currency not in CURRENCIES:
+            raise HTTPException(422, "Choose a valid quote currency")
+        update["quote"] = {
+            "amount_minor": body.quote_amount_minor,
+            "currency": body.quote_currency,
+            "valid_until": body.quote_valid_until,
+            "note": plain(body.quote_note or "", 2000),
+            "updated_at": updated_at,
+        }
     if body.status:
         status = normalize_custom_print_status(body.status)
         previous_status = normalize_custom_print_status(request_doc["status"])
@@ -541,6 +601,10 @@ async def dashboard():
             on_sale += 1
     rev = await db.enquiries.aggregate([{"$match": {"confirmed_sale": {"$ne": None}}},
                                         {"$group": {"_id": "$confirmed_sale.currency", "total": {"$sum": "$confirmed_sale.amount_minor"}, "count": {"$sum": 1}}}]).to_list(20)
+    analytics_names = ["store.search", "product.view", "custom_print.request_submitted", "custom_print.request_abandoned"]
+    analytics = {}
+    for name in analytics_names:
+        analytics[name] = await db.analytics_events.count_documents({"name": name})
     return clean({
         "products": {"total": await P.count_documents({}), "published": await P.count_documents({"status": "published"}),
                      "draft": await P.count_documents({"status": "draft"}), "archived": await P.count_documents({"status": "archived"}),
@@ -548,6 +612,7 @@ async def dashboard():
         "enquiries": {"total": await db.enquiries.count_documents({}), "new": await db.enquiries.count_documents({"status": "new"})},
         "customers": await db.users.count_documents({}), "categories": await db.categories.count_documents({}),
         "confirmed_revenue": [{"currency": r["_id"], "amount_minor": r["total"], "orders": r["count"]} for r in rev],
+        "analytics": analytics,
         "recent_enquiries": await db.enquiries.find({}, {"_id": 0, "id": 1, "reference": 1, "customer_name": 1, "product_name": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(6).to_list(6),
         "recent_products": await P.find({}, {"_id": 0, "id": 1, "name": 1, "status": 1, "updated_at": 1, "images": 1, "base_price_minor": 1, "base_currency": 1}).sort("updated_at", -1).limit(6).to_list(6),
         "recent_activity": await db.admin_activity_logs.find({}, {"_id": 0, "before": 0, "after": 0}).sort("created_at", -1).limit(8).to_list(8),

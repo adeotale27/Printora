@@ -11,7 +11,7 @@ from core.security import rate_limit
 from core.util import clean, new_id, now, plain
 from services import media
 from services.catalog import CURRENCY_COOKIE, card, categories_map, price_context, resolve_currency
-from services.customer_auth import SECURE
+from services.customer_auth import SECURE, optional_customer
 from services.custom_print_requests import custom_print_tracking_payload
 from services.pricing import CURRENCIES
 from services.settings import get_content, get_settings
@@ -36,8 +36,35 @@ async def ready(response: Response):
         return {"status": "not_ready"}
 
 
+@router.get("/public/sitemap.xml", include_in_schema=False)
+async def sitemap(request: Request):
+    products = await db.products.find({"status": "published"}, {"slug": 1, "updated_at": 1, "_id": 0}).to_list(5000)
+    articles = await db.articles.find({"published": True}, {"slug": 1, "updated_at": 1, "published_at": 1, "_id": 0}).to_list(5000)
+    origin = str(request.base_url).rstrip("/")
+    urls = [
+        "", "/shop", "/sale", "/journal", "/request-a-print", "/track-request", "/about", "/contact",
+        "/privacy", "/terms",
+    ]
+    urls += [f"/product/{item['slug']}" for item in products if item.get("slug")]
+    urls += [f"/journal/{item['slug']}" for item in articles if item.get("slug")]
+    entries = "\n".join(f"<url><loc>{origin}{path}</loc></url>" for path in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{entries}</urlset>'
+    return Response(content=xml, media_type="application/xml", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/public/robots.txt", include_in_schema=False)
+async def robots(request: Request):
+    origin = str(request.base_url).rstrip("/")
+    return Response(
+        content=f"User-agent: *\nAllow: /\nSitemap: {origin}/api/public/sitemap.xml\n",
+        media_type="text/plain",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 @router.get("/public/site")
-async def site(request: Request):
+async def site(request: Request, response: Response):
+    response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=300"
     s, content = await asyncio.gather(get_settings(), get_content())
     cur, country, source = await resolve_currency(request, s)
     return {"settings": {k: s.get(k) for k in PUBLIC_SETTINGS}, "content": content,
@@ -58,8 +85,27 @@ async def set_currency(body: CurrencyIn, response: Response):
     return {"currency": body.currency}
 
 
+class AnalyticsEventIn(BaseModel):
+    name: str = Field(pattern=r"^[a-z][a-z0-9_.:-]{1,79}$")
+    properties: dict = Field(default_factory=dict, max_length=30)
+
+
+@router.post("/public/analytics/events", dependencies=[Depends(rate_limit("analytics-event", 60, 3600))])
+async def analytics_event(body: AnalyticsEventIn, request: Request):
+    safe_properties = {plain(str(key), 40): plain(str(value), 200) for key, value in list(body.properties.items())[:30]}
+    await db.analytics_events.insert_one({
+        "id": new_id(),
+        "name": body.name,
+        "properties": safe_properties,
+        "user_agent": plain(request.headers.get("user-agent", ""), 300),
+        "created_at": now(),
+    })
+    return {"ok": True}
+
+
 @router.get("/public/home")
-async def home(request: Request):
+async def home(request: Request, response: Response):
+    response.headers["Cache-Control"] = "public, max-age=30, stale-while-revalidate=300"
     pub = {"status": "published"}
     cats, ctx, featured, new, best, articles = await asyncio.gather(
         categories_map(),
@@ -169,6 +215,7 @@ async def custom_print_request(
     timeline: str = Form("Flexible"),
     budget: str = Form("not_sure"),
     reference_images: list[UploadFile] | None = File(None),
+    user=Depends(optional_customer),
 ):
     images = reference_images or []
     if len(images) > CUSTOM_PRINT_MAX_IMAGES:
@@ -211,6 +258,7 @@ async def custom_print_request(
         "customer_name": customer_name,
         "customer_email": str(email),
         "customer_phone": plain(phone, 40),
+        "customer_id": user["id"] if user else None,
         "location": plain(location, 120),
         "object_name": requested_object,
         "intended_use": plain(intended_use, 500),
@@ -233,6 +281,7 @@ async def custom_print_request(
         "budget_currency": budget_currency,
         "reference_media_ids": media_ids,
         "status": "new",
+        "priority": "normal",
         "status_history": [{"status": "new", "at": created}],
         "notes": [],
         "created_at": created,

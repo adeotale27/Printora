@@ -47,12 +47,14 @@ describe("Admin custom print requests", () => {
 
     await act(async () => container.querySelector('[data-testid="admin-custom-print-row-CPR-204"]').click());
     expect(container.textContent).toContain("Desk organizer");
-    const selects = container.querySelectorAll("select");
-    expect(Array.from(selects[selects.length - 1].options).map((option) => option.value)).toEqual([
+    const statusSelect = Array.from(container.querySelectorAll("select")).find((select) =>
+      Array.from(select.options).some((option) => option.value === "approved"));
+    expect(Array.from(statusSelect.options).map((option) => option.value)).toEqual([
       "new", "reviewing", "quoted", "approved", "printing", "shipped", "closed",
     ]);
-    await change(selects[selects.length - 1], "reviewing");
-    const note = container.querySelector("textarea");
+    await change(statusSelect, "reviewing");
+    const textareas = container.querySelectorAll("textarea");
+    const note = textareas[textareas.length - 1];
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, "value").set;
       setter.call(note, "Asked for a finish sample");
@@ -61,7 +63,7 @@ describe("Admin custom print requests", () => {
     });
     await act(async () => container.querySelector('[data-testid="admin-custom-print-save"]').click());
 
-    expect(patch).toHaveBeenCalledWith("/custom-print-requests/r-1", { status: "reviewing", note: "Asked for a finish sample" });
+    expect(patch).toHaveBeenCalledWith("/custom-print-requests/r-1", expect.objectContaining({ status: "reviewing", note: "Asked for a finish sample" }));
     expect(toast.success).toHaveBeenCalledWith("Custom print request updated");
     await act(async () => root.unmount());
     client.clear();
@@ -73,8 +75,9 @@ describe("Admin custom print requests", () => {
     const { container, root, client } = await mountRequests();
 
     await act(async () => container.querySelector('[data-testid="admin-custom-print-row-CPR-204"]').click());
-    const selects = container.querySelectorAll("select");
-    await change(selects[selects.length - 1], "reviewing");
+    const statusSelect = Array.from(container.querySelectorAll("select")).find((select) =>
+      Array.from(select.options).some((option) => option.value === "approved"));
+    await change(statusSelect, "reviewing");
     await act(async () => container.querySelector('[data-testid="admin-custom-print-save"]').click());
     expect(toast.error).toHaveBeenCalledWith("Update unavailable");
     await act(async () => root.unmount());

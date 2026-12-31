@@ -8,6 +8,9 @@ Use this for every feature, fix, refactor, dependency update, or data/model chan
 - [ ] Trace the end-to-end path affected: React route/component → `/api` request → FastAPI router → service/storage/database, including auth boundaries.
 - [ ] Record the intended behavior, affected layers, compatibility constraints, and any migration or rollback requirement.
 - [ ] For customer status or workflow changes, verify every public stage, terminal state, privacy check, admin status update and legacy-status alias.
+- [ ] For account features, verify customer ownership, empty states, address defaults, saved-product removal and cross-account data isolation.
+- [ ] For bulk/admin workflow changes, verify selection limits, no-op updates, status-history updates and assignee/quote validation.
+- [ ] For SEO, reviews or analytics, verify public privacy, published-only content, structured metadata and no personal data in event properties.
 - [ ] Check existing patterns and avoid introducing a second implementation of an existing helper.
 
 ## While implementing

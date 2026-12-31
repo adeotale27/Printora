@@ -30,6 +30,14 @@ export default function Dashboard() {
         {d.confirmed_revenue.length ? d.confirmed_revenue.map((r) => <p key={r.currency} className="font-display text-xl" data-testid="confirmed-revenue">{fmtBase(r.amount_minor, r.currency)} <span className="text-sm text-charcoal/50">from {r.orders} confirmed</span></p>)
           : <p className="text-sm text-charcoal/60" data-testid="confirmed-revenue-empty">No confirmed sales recorded yet.</p>}
       </Card>
+      {d.analytics && <Card title="Customer activity" className="mt-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Stat label="Product views" value={d.analytics["product.view"] || 0} />
+          <Stat label="Shop searches" value={d.analytics["store.search"] || 0} />
+          <Stat label="Print requests" value={d.analytics["custom_print.request_submitted"] || 0} />
+          <Stat label="Abandoned briefs" value={d.analytics["custom_print.request_abandoned"] || 0} />
+        </div>
+      </Card>}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card title="Recent products" action={<Link to="/admin/products" className="text-xs underline">View all</Link>}>
           <ul className="space-y-3">{d.recent_products.map((p) => (

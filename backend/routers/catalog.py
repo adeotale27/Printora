@@ -19,6 +19,57 @@ router = APIRouter(prefix="/api")
 SORTS = ("featured", "newest", "price_asc", "price_desc", "bestselling")
 
 
+class ProductReviewIn(BaseModel):
+    product_id: str = Field(min_length=1, max_length=64)
+    rating: int = Field(ge=1, le=5)
+    title: str = Field(min_length=2, max_length=120)
+    body: str = Field(min_length=10, max_length=3000)
+
+
+@router.get("/catalog/products/{product_id}/reviews")
+async def product_reviews(product_id: str):
+    docs = await db.product_reviews.find(
+        {"product_id": product_id, "published": True},
+        {"_id": 0, "customer_id": 0, "customer_email": 0},
+    ).sort("created_at", -1).limit(100).to_list(100)
+    ratings = [doc["rating"] for doc in docs]
+    return clean({
+        "items": docs,
+        "average": round(sum(ratings) / len(ratings), 1) if ratings else None,
+        "count": len(ratings),
+    })
+
+
+@router.post("/catalog/products/reviews")
+async def create_product_review(body: ProductReviewIn, user=Depends(require_customer)):
+    product = await db.products.find_one({"id": body.product_id, "status": "published"}, {"_id": 0, "id": 1, "name": 1})
+    if not product:
+        raise HTTPException(404, "Product not found")
+    existing = await db.product_reviews.find_one({"product_id": body.product_id, "customer_id": user["id"]})
+    if existing:
+        raise HTTPException(409, "You have already reviewed this product")
+    confirmed = await db.enquiries.find_one({
+        "customer_id": user["id"],
+        "product_id": body.product_id,
+        "confirmed_sale": {"$ne": None},
+    }, {"_id": 1})
+    if not confirmed:
+        raise HTTPException(403, "Reviews require a confirmed purchase")
+    doc = {
+        "id": new_id(),
+        "product_id": body.product_id,
+        "customer_id": user["id"],
+        "customer_name": plain(user.get("name") or "Verified customer", 120),
+        "rating": body.rating,
+        "title": plain(body.title, 120),
+        "body": plain(body.body, 3000),
+        "published": True,
+        "created_at": now(),
+    }
+    await db.product_reviews.insert_one(doc)
+    return clean(doc)
+
+
 @router.get("/catalog/facets")
 async def facets():
     pub = {"status": "published"}
@@ -217,6 +268,104 @@ async def my_enquiries(user=Depends(require_customer)):
 @router.get("/account/me")
 async def account(user=Depends(require_customer)):
     return clean(public_user(user))
+
+
+@router.get("/account/custom-print-requests")
+async def my_custom_print_requests(user=Depends(require_customer)):
+    query = {"$or": [{"customer_id": user["id"]}, {"customer_email": user.get("email", "")}]}
+    docs = await db.custom_print_requests.find(query, {"_id": 0, "customer_email": 0, "customer_phone": 0,
+                                                       "notes": 0, "reference_media_ids": 0}).sort("created_at", -1).limit(100).to_list(100)
+    return clean(docs)
+
+
+@router.get("/account/orders")
+async def my_orders(user=Depends(require_customer)):
+    docs = await db.enquiries.find({
+        "customer_id": user["id"],
+        "confirmed_sale": {"$ne": None},
+    }, {"_id": 0, "notes": 0, "idempotency_key": 0, "whatsapp_text": 0}).sort("updated_at", -1).limit(100).to_list(100)
+    return clean(docs)
+
+
+@router.get("/account/saved-products")
+async def my_saved_products(request: Request, user=Depends(require_customer)):
+    ids = user.get("saved_product_ids") or []
+    if not ids:
+        return []
+    docs = await db.products.find({"id": {"$in": ids}, "status": "published"}, {"_id": 0}).to_list(100)
+    by_id = {doc["id"]: doc for doc in docs}
+    ctx = await price_context(request, user)
+    return clean([card(by_id[item_id], await categories_map(), ctx) for item_id in ids if item_id in by_id])
+
+
+@router.post("/account/saved-products/{product_id}")
+async def save_product(product_id: str, user=Depends(require_customer)):
+    product = await db.products.find_one({"id": product_id, "status": "published"}, {"_id": 1})
+    if not product:
+        raise HTTPException(404, "Product not found")
+    await db.users.update_one({"id": user["id"]}, {"$addToSet": {"saved_product_ids": product_id}})
+    return {"ok": True, "saved": True}
+
+
+@router.delete("/account/saved-products/{product_id}")
+async def unsave_product(product_id: str, user=Depends(require_customer)):
+    await db.users.update_one({"id": user["id"]}, {"$pull": {"saved_product_ids": product_id}})
+    return {"ok": True, "saved": False}
+
+
+class AddressIn(BaseModel):
+    label: str = Field(min_length=1, max_length=40)
+    recipient: str = Field(min_length=1, max_length=120)
+    phone: str = Field("", max_length=40)
+    line1: str = Field(min_length=1, max_length=200)
+    line2: str = Field("", max_length=200)
+    city: str = Field(min_length=1, max_length=120)
+    state: str = Field("", max_length=120)
+    postal_code: str = Field(min_length=1, max_length=20)
+    country: str = Field(min_length=2, max_length=100)
+    is_default: bool = False
+
+
+@router.get("/account/addresses")
+async def my_addresses(user=Depends(require_customer)):
+    return clean(user.get("addresses") or [])
+
+
+@router.post("/account/addresses")
+async def add_address(body: AddressIn, user=Depends(require_customer)):
+    address = body.model_dump() | {"id": new_id()}
+    addresses = list(user.get("addresses") or [])
+    if address["is_default"]:
+        addresses = [{**item, "is_default": False} for item in addresses]
+    elif not addresses:
+        address["is_default"] = True
+    addresses.append(address)
+    await db.users.update_one({"id": user["id"]}, {"$set": {"addresses": addresses}})
+    return clean(address)
+
+
+@router.put("/account/addresses/{address_id}")
+async def update_address(address_id: str, body: AddressIn, user=Depends(require_customer)):
+    addresses = list(user.get("addresses") or [])
+    if not any(item.get("id") == address_id for item in addresses):
+        raise HTTPException(404, "Address not found")
+    updated = body.model_dump() | {"id": address_id}
+    if updated["is_default"]:
+        addresses = [{**item, "is_default": False} for item in addresses]
+    addresses = [updated if item.get("id") == address_id else item for item in addresses]
+    await db.users.update_one({"id": user["id"]}, {"$set": {"addresses": addresses}})
+    return clean(updated)
+
+
+@router.delete("/account/addresses/{address_id}")
+async def delete_address(address_id: str, user=Depends(require_customer)):
+    addresses = [item for item in (user.get("addresses") or []) if item.get("id") != address_id]
+    if len(addresses) == len(user.get("addresses") or []):
+        raise HTTPException(404, "Address not found")
+    if addresses and not any(item.get("is_default") for item in addresses):
+        addresses[0]["is_default"] = True
+    await db.users.update_one({"id": user["id"]}, {"$set": {"addresses": addresses}})
+    return {"ok": True}
 
 
 class PrefIn(BaseModel):

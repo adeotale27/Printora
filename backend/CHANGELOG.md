@@ -5,6 +5,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and se
 ### Added
 - Custom 3D-print requests with project details, reference images, dimensions, and colour preferences. **Why:** Help customers explain made-to-order ideas clearly.
 - Customer-facing custom-print status timelines with submitted, reviewing, quoted, approved, printing and shipped stages, plus private reference-and-email lookup. **Why:** Keep customers informed after the studio receives a 3D-print brief.
+- Unified customer account with custom-print requests, enquiries, saved products, addresses and confirmed order history. **Why:** Give signed-in customers one place to manage their activity and delivery details.
+- Admin bulk request updates, priorities, assignments and quote-builder fields. **Why:** Help the studio process custom-print requests faster and consistently.
+- Verified product reviews, material and delivery guidance, sitemap/robots endpoints and product structured metadata. **Why:** Build customer trust and improve search discovery.
+- Privacy-safe analytics for searches, product views, request submissions and abandoned briefs, shown on the admin dashboard. **Why:** Surface the main conversion and usability signals without adding third-party tracking.
 - First-party email/password accounts alongside optional Google sign-in. **Why:** Let customers use the store without a third-party identity service.
 - Concise, dated release notes in the admin area. **Why:** Make changes and their purpose easy to scan.
 - Frontend and backend coverage gates of at least 80%. **Why:** Catch regressions and keep new work testable.

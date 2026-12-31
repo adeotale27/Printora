@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Minus, Plus, MessageCircle, ZoomIn } from "lucide-react";
-import { api } from "@/lib/api";
+import { Minus, Plus, MessageCircle, ZoomIn, Heart } from "lucide-react";
+import { api, mediaUrl } from "@/lib/api";
 import { useSite } from "@/context/SiteContext";
 import { useCustomer } from "@/lib/customerAuth";
 import { MediaImg } from "@/components/store/MediaImg";
@@ -12,6 +12,7 @@ import { EnquiryDialog } from "@/components/store/EnquiryDialog";
 import { Swatch } from "@/lib/colours";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { trackEvent } from "@/lib/analytics";
 
 const Gallery = ({ images, name }) => {
   const [i, setI] = useState(0);
@@ -51,7 +52,60 @@ export default function ProductDetail() {
   const [variantId, setVariantId] = useState(null);
   const [colour, setColour] = useState("");
   const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const savedQuery = useQuery({
+    queryKey: ["catalog", "my-saved-products"],
+    queryFn: () => api.get("/account/saved-products").then((r) => r.data),
+    enabled: signedIn,
+  });
+  const toggleSaved = async () => {
+    if (!signedIn) return;
+    try {
+      if (saved) await api.delete(`/account/saved-products/${p.id}`);
+      else await api.post(`/account/saved-products/${p.id}`);
+      setSaved(!saved);
+    } catch (error) {
+      // Keep the control unchanged if saving fails.
+    }
+  };
   const { data: p, isLoading, isError } = useQuery({ queryKey: ["catalog", "product", slug, currency.code], queryFn: () => api.get(`/catalog/products/${slug}`).then((r) => r.data) });
+  const reviews = useQuery({
+    queryKey: ["catalog", "product-reviews", p?.id],
+    queryFn: () => api.get(`/catalog/products/${p.id}/reviews`).then((r) => r.data),
+    enabled: !!p?.id,
+  });
+  useEffect(() => {
+    if (p && Array.isArray(savedQuery.data)) setSaved(savedQuery.data.some((item) => item.id === p.id));
+  }, [p, savedQuery.data]);
+  useEffect(() => {
+    if (!p) return;
+    trackEvent("product.view", { product_id: p.id, slug: p.slug });
+    document.title = p.seo?.title || `${p.name} | Printora`;
+    let meta = document.querySelector('meta[name="description"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.name = "description";
+      document.head.appendChild(meta);
+    }
+    meta.content = p.seo?.description || p.short_description || "";
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.id = "printora-product-schema";
+    script.textContent = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: p.name,
+      description: p.short_description || p.description,
+      sku: p.sku,
+      image: (p.images || []).map((item) => mediaUrl(item.media_id, "large")),
+      offers: { "@type": "Offer", priceCurrency: p.price?.currency || currency.code, price: (p.price?.amount_minor || 0) / 100, availability: p.availability === "out_of_stock" ? "https://schema.org/OutOfStock" : "https://schema.org/InStock" },
+    });
+    document.head.appendChild(script);
+    return () => {
+      document.title = "Printora";
+      script.remove();
+    };
+  }, [p, currency.code]);
   if (isLoading) return <div className="container-x grid gap-10 py-14 lg:grid-cols-2"><div className="aspect-square animate-pulse rounded-md bg-cream" /><div className="h-64 animate-pulse rounded-md bg-cream" /></div>;
   if (isError || !p) return <div className="container-x py-24 text-center" data-testid="product-not-found"><h1 className="text-2xl">Product not found</h1><Link to="/shop" className="btn-line mt-6">Back to shop</Link></div>;
   const variant = p.variants.find((v) => v.id === variantId);
@@ -88,6 +142,7 @@ export default function ProductDetail() {
             {ready && (signedIn
               ? <button className="btn-dark flex-1 sm:flex-none" disabled={out} onClick={() => setOpen(true)} data-testid="product-card-whatsapp-button"><MessageCircle className="h-4 w-4" /> Enquire on WhatsApp</button>
               : <Link to="/sign-in" state={{ from: `/product/${slug}` }} className="btn-dark flex-1 justify-center sm:flex-none">Sign in to enquire</Link>)}
+             {signedIn && <button type="button" onClick={toggleSaved} aria-pressed={saved} className={`inline-flex h-11 w-11 items-center justify-center rounded-full border ${saved ? "border-charcoal bg-charcoal text-ivory" : "border-line bg-white"}`} aria-label={saved ? "Remove from saved products" : "Save product"} data-testid="product-save-button"><Heart className="h-4 w-4" fill={saved ? "currentColor" : "none"} /></button>}
           </div>
           <p className="text-xs text-charcoal/50">Sending an enquiry does not place an order. The studio confirms availability, final price and delivery with you on WhatsApp.</p>
           <Tabs defaultValue="desc" className="pt-4">
@@ -97,6 +152,16 @@ export default function ProductDetail() {
           </Tabs>
         </div>
       </div>
+      <section className="mt-16 border-t border-line pt-10" data-testid="product-reviews">
+        <div className="mb-6 flex items-end justify-between gap-4">
+          <div><p className="eyebrow mb-2">Verified feedback</p><h2 className="text-2xl font-medium">Customer reviews</h2></div>
+          {reviews.data?.average && <p className="text-sm"><strong>{reviews.data.average}</strong> / 5 · {reviews.data.count} review{reviews.data.count === 1 ? "" : "s"}</p>}
+        </div>
+        {!reviews.data?.items?.length && <p className="text-sm text-charcoal/60">No published reviews yet.</p>}
+        <div className="grid gap-3 sm:grid-cols-2">{reviews.data?.items?.map((review) => (
+          <article key={review.id} className="card-flat p-5"><p className="text-sm font-medium">{review.title}</p><p className="mt-1 text-xs text-olive">{review.rating} / 5 · Verified customer</p><p className="mt-3 text-sm leading-relaxed text-charcoal/70">{review.body}</p></article>
+        ))}</div>
+      </section>
       {p.related?.length > 0 && (
         <section className="mt-24"><h2 className="mb-6 text-2xl font-medium">Related objects</h2><ProductGrid>{p.related.map((r) => <ProductCard key={r.id} p={r} />)}</ProductGrid></section>
       )}
