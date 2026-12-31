@@ -46,4 +46,15 @@ describe("Admin release page", () => {
     await act(async () => root.unmount());
     client.clear();
   });
+
+  test("explains why provider and earlier deployment records are absent", async () => {
+    jest.spyOn(adminApi, "get").mockResolvedValue({ data: { ...response, deployments: [] } });
+    const { container, root, client } = await mountReleases();
+    await settleQuery();
+
+    expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("hosting-dashboard");
+    expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("not backfilled");
+    await act(async () => root.unmount());
+    client.clear();
+  });
 });

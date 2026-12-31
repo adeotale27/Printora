@@ -20,7 +20,7 @@ export const ReleaseNotes = ({ changelog = "" }) => {
       </section>
       <details className="card-flat mt-4 p-4 sm:p-6">
         <summary className="cursor-pointer font-display text-sm font-semibold">Full changelog</summary>
-        <pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap text-xs" data-testid="admin-full-changelog">{changelog || "CHANGELOG.md not found."}</pre>
+        <pre className="mt-4 max-h-96 overflow-auto whitespace-pre-wrap text-xs" data-testid="admin-full-changelog">{changelog || "CHANGELOG.md is not included in this deployed release."}</pre>
       </details>
     </>
   );

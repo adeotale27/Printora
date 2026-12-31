@@ -596,11 +596,37 @@ def _git(*args) -> str:
         return ""
 
 
+def _release_metadata() -> dict[str, str]:
+    path = os.path.join(ROOT, "backend", ".release")
+    try:
+        with open(path, encoding="utf-8") as release_file:
+            metadata = {}
+            for line in release_file:
+                key, separator, value = line.rstrip("\r\n").partition("=")
+                if separator:
+                    metadata[key] = value
+            return metadata
+    except FileNotFoundError:
+        return {}
+
+
 def release_info() -> dict:
-    version = open(os.path.join(ROOT, "VERSION")).read().strip() if os.path.exists(os.path.join(ROOT, "VERSION")) else "unknown"
-    sha = os.environ.get("GIT_COMMIT_SHA") or _git("rev-parse", "HEAD")
-    return {"version": version, "commit_sha": sha or "unknown", "commit_date": os.environ.get("RELEASE_DATE") or _git("log", "-1", "--format=%cI"),
-            "commit_message": _git("log", "-1", "--format=%s"), "environment": os.environ.get("APP_ENV", "unknown")}
+    metadata = _release_metadata()
+    version_path = os.path.join(ROOT, "VERSION")
+    version = (
+        os.environ.get("RELEASE_VERSION")
+        or (open(version_path, encoding="utf-8").read().strip() if os.path.exists(version_path) else "")
+        or metadata.get("RELEASE_VERSION")
+        or "unknown"
+    )
+    sha = os.environ.get("GIT_COMMIT_SHA") or metadata.get("GIT_COMMIT_SHA") or _git("rev-parse", "HEAD")
+    return {
+        "version": version,
+        "commit_sha": sha or "unknown",
+        "commit_date": os.environ.get("RELEASE_DATE") or metadata.get("RELEASE_DATE") or _git("log", "-1", "--format=%cI"),
+        "commit_message": os.environ.get("RELEASE_COMMIT_MESSAGE") or metadata.get("RELEASE_COMMIT_MESSAGE") or _git("log", "-1", "--format=%s"),
+        "environment": os.environ.get("APP_ENV", "unknown"),
+    }
 
 
 @router.get("/releases", dependencies=ADMIN)
@@ -608,10 +634,18 @@ async def releases():
     changelog = ""
     path = os.path.join(ROOT, "CHANGELOG.md")
     if os.path.exists(path):
-        changelog = open(path).read()[:20000]
+        changelog = open(path, encoding="utf-8").read()[:20000]
     deps = await db.deployments.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
-    return clean({"current": release_info(), "changelog": changelog, "deployments": deps,
-                  "commits": [line.split("|", 2) for line in _git("log", "-15", "--format=%h|%cI|%s").splitlines() if line]})
+    current = release_info()
+    commits = [
+        line.split("|", 2)
+        for line in _git("log", "-15", "--format=%h|%cI|%s").splitlines()
+        if line
+    ]
+    if not commits and current["commit_sha"] != "unknown":
+        commits = [[current["commit_sha"][:12], current["commit_date"], current["commit_message"]]]
+    return clean({"current": current, "changelog": changelog, "deployments": deps,
+                  "commits": commits})
 
 
 class DeploymentIn(BaseModel):

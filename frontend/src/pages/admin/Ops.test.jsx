@@ -30,6 +30,6 @@ test("shows an empty state and fallback text when no changelog is available", as
   const { container, unmount } = await renderNotes("");
 
   expect(container.querySelector('[data-testid="admin-changelog-empty"]').textContent).toContain("No brief change notes");
-  expect(container.querySelector('[data-testid="admin-full-changelog"]').textContent).toBe("CHANGELOG.md not found.");
+  expect(container.querySelector('[data-testid="admin-full-changelog"]').textContent).toBe("CHANGELOG.md is not included in this deployed release.");
   await unmount();
 });

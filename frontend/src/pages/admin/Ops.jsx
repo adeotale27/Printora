@@ -75,7 +75,7 @@ export function Releases() {
         <Card title="Recent commits"><ul className="space-y-1 text-xs">{data.commits.map(([sha, date, msg]) => <li key={sha} className="flex gap-2"><span className="font-mono">{sha}</span><span className="truncate">{msg}</span><span className="ml-auto shrink-0 text-charcoal/50">{fmtDate(date)}</span></li>)}</ul></Card>
       </div>
       <Card title="Deployment history" className="mt-6">
-        {!data.deployments.length ? <p className="text-sm text-charcoal/60" data-testid="admin-deployments-empty">No deployments recorded yet. They appear when scripts/deploy/deploy.sh reports a real result.</p> : (
+        {!data.deployments.length ? <p className="text-sm text-charcoal/60" data-testid="admin-deployments-empty">No deployment records yet. Only deployments reported by scripts/deploy/deploy.sh or rollback.sh are listed; hosting-dashboard and earlier deployments are not backfilled.</p> : (
           <Table head={["When", "Version", "Commit", "Status", "Notes", ""]}>{data.deployments.map((d) => <tr key={d.id}><td className="px-4 py-2 text-xs">{fmtDate(d.created_at)}</td><td className="px-4 py-2">{d.version}</td><td className="px-4 py-2 font-mono text-xs">{d.commit_sha?.slice(0, 10)}</td><td className="px-4 py-2"><Pill s={d.status === "succeeded" ? "ok" : d.status} /></td><td className="px-4 py-2 text-xs">{d.notes}</td><td className="px-4 py-2 text-xs">{d.status === "succeeded" && <button className="underline" onClick={() => rollback(d)}>Roll back to this</button>}</td></tr>)}</Table>)}
       </Card>
       <ReleaseNotes changelog={data.changelog} />
