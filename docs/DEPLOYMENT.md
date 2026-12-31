@@ -53,7 +53,7 @@ Open only 80 and 443, if they aren't already open. The app port stays bound to 1
   3. Records the real result through `/api/admin/deployments/record`.
   4. **If the health check fails, it automatically switches back to the previous release.**
 - `scripts/deploy/rollback.sh <git-sha>` points `current` at an earlier validated release, restarts, health-checks and records `rolled_back`.
-- The Versions & deployments page reads release details from `VERSION`, Git metadata, or the per-release `backend/.release` file. Deployment history is only appended by these scripts; deployments made through a hosting dashboard and deployments from before recording was enabled are not backfilled.
+- The Versions & deployments page reads release details from `VERSION`, Git metadata, or the per-release `backend/.release` file. Vercel production deployments are recorded once when the page is first opened (the timestamp is first-seen, not the exact deploy time); older deployments are not backfilled.
 - Releases: `git tag -a v0.1.0 -m "..." && git push --tags`, and update CHANGELOG.md and VERSION.
 
 ## Storage note

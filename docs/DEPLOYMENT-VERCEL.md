@@ -8,6 +8,9 @@ The backend is a FastAPI ASGI app. Vercel recognizes `backend/server.py` as an a
 2. Set **Root Directory** to `backend`.
 3. Leave the Python/FastAPI framework detection and build/install commands on their defaults. The backend project root should show `server.py` and `requirements.txt`.
 4. Add the environment variables from [`backend/.env.vercel.example`](../backend/.env.vercel.example) in **Settings → Environment Variables**. Add secrets only to the backend project, select **Production** (and Preview if you intend to test preview deployments), and redeploy after saving.
+5. In **Settings → Environment Variables**, enable access to Vercel system environment variables. The API uses the deployment ID and Git commit details for release information and idempotent production deployment history.
+
+`backend/VERSION` and `backend/CHANGELOG.md` are bundled with the FastAPI function by `backend/vercel.json`. Keep them in sync with the repository-root `VERSION` and `CHANGELOG.md`; a backend test checks both copies.
 
 Do not upload or commit a real `.env` file. The example file contains placeholders only.
 
@@ -61,6 +64,8 @@ The frontend is a static Create React App app in `frontend/`. Create a separate 
 4. **Output Directory:** `build`
 
 The project has `frontend/vercel.json`, which proxies `/api/*` to `https://printora-neon.vercel.app/api/*`. The frontend already makes relative `/api` requests, so this rewrite connects it to the backend without putting a backend URL or secret in browser variables. It also keeps browser requests same-origin, which is important for cookie-based admin authentication. Deploy or redeploy the frontend after adding the config.
+
+The backend and frontend are separate Vercel projects and must both deploy the same Git commit. The first admin visit to Versions & deployments records the live production deployment once; its timestamp is when it was first observed, not Vercel's exact deployment time. Older deployments are not backfilled.
 
 Vercel treats this frontend as a static deployment, so it has no persistent frontend runtime logs. For a failed deployment, open that deployment in Vercel and inspect **Build Logs**. If the deployment succeeds but the page/API behavior is broken, inspect the browser's **Developer Tools → Console and Network** tabs. API requests should go to the frontend's `/api/...` URL and return responses; corresponding requests should then appear in the backend's runtime logs. If they return 404, verify the frontend project Root Directory is `frontend` and that the deployment includes `frontend/vercel.json`.
 

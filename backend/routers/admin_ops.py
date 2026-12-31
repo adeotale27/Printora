@@ -26,7 +26,7 @@ from storage import storage_configured
 
 router = APIRouter(prefix="/api/admin")
 ADMIN = [Depends(require_admin)]
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 # ---------------- campaigns ----------------
@@ -597,7 +597,7 @@ def _git(*args) -> str:
 
 
 def _release_metadata() -> dict[str, str]:
-    path = os.path.join(ROOT, "backend", ".release")
+    path = os.path.join(ROOT, ".release")
     try:
         with open(path, encoding="utf-8") as release_file:
             metadata = {}
@@ -619,24 +619,62 @@ def release_info() -> dict:
         or metadata.get("RELEASE_VERSION")
         or "unknown"
     )
-    sha = os.environ.get("GIT_COMMIT_SHA") or metadata.get("GIT_COMMIT_SHA") or _git("rev-parse", "HEAD")
+    sha = (
+        os.environ.get("GIT_COMMIT_SHA")
+        or os.environ.get("VERCEL_GIT_COMMIT_SHA")
+        or metadata.get("GIT_COMMIT_SHA")
+        or _git("rev-parse", "HEAD")
+    )
     return {
         "version": version,
         "commit_sha": sha or "unknown",
         "commit_date": os.environ.get("RELEASE_DATE") or metadata.get("RELEASE_DATE") or _git("log", "-1", "--format=%cI"),
-        "commit_message": os.environ.get("RELEASE_COMMIT_MESSAGE") or metadata.get("RELEASE_COMMIT_MESSAGE") or _git("log", "-1", "--format=%s"),
-        "environment": os.environ.get("APP_ENV", "unknown"),
+        "commit_message": (
+            os.environ.get("RELEASE_COMMIT_MESSAGE")
+            or os.environ.get("VERCEL_GIT_COMMIT_MESSAGE")
+            or metadata.get("RELEASE_COMMIT_MESSAGE")
+            or _git("log", "-1", "--format=%s")
+        ),
+        "environment": os.environ.get("APP_ENV") or os.environ.get("VERCEL_ENV", "unknown"),
     }
+
+
+async def _record_vercel_deployment(current: dict) -> None:
+    if os.environ.get("VERCEL") != "1" or os.environ.get("VERCEL_ENV") != "production":
+        return
+    deployment_id = os.environ.get("VERCEL_DEPLOYMENT_ID")
+    if not deployment_id or current["commit_sha"] == "unknown":
+        return
+    doc = {
+        "id": f"vercel:{deployment_id}",
+        "version": current["version"],
+        "commit_sha": current["commit_sha"],
+        "environment": "production",
+        "status": "succeeded",
+        "notes": "First observed on the Versions page; this is not the exact deployment time.",
+        "build_result": "",
+        "created_at": now(),
+        "source": "vercel",
+    }
+    try:
+        await db.deployments.update_one(
+            {"_id": doc["id"]},
+            {"$setOnInsert": doc},
+            upsert=True,
+        )
+    except DuplicateKeyError:
+        pass
 
 
 @router.get("/releases", dependencies=ADMIN)
 async def releases():
+    current = release_info()
+    await _record_vercel_deployment(current)
     changelog = ""
     path = os.path.join(ROOT, "CHANGELOG.md")
     if os.path.exists(path):
         changelog = open(path, encoding="utf-8").read()[:20000]
     deps = await db.deployments.find({}, {"_id": 0}).sort("created_at", -1).limit(50).to_list(50)
-    current = release_info()
     commits = [
         line.split("|", 2)
         for line in _git("log", "-15", "--format=%h|%cI|%s").splitlines()

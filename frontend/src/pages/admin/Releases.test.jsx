@@ -47,12 +47,13 @@ describe("Admin release page", () => {
     client.clear();
   });
 
-  test("explains why provider and earlier deployment records are absent", async () => {
+  test("explains when script and Vercel deployment records are created", async () => {
     jest.spyOn(adminApi, "get").mockResolvedValue({ data: { ...response, deployments: [] } });
     const { container, root, client } = await mountReleases();
     await settleQuery();
 
-    expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("hosting-dashboard");
+    expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("Vercel production deployments");
+    expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("first-seen time");
     expect(container.querySelector('[data-testid="admin-deployments-empty"]').textContent).toContain("not backfilled");
     await act(async () => root.unmount());
     client.clear();
