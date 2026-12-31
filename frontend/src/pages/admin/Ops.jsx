@@ -48,6 +48,7 @@ export function System() {
           {Object.entries(h.http.events).map(([k, v]) => <Kv key={k} k={k.replace("_", " ")} v={v} />)}</Card>
         <Card title="Process & services"><Kv k="Memory" v={`${h.process.memory_mb} MB`} /><Kv k="CPU" v={`${h.process.cpu_percent}%`} /><Kv k="System memory" v={`${h.process.system_memory_percent}%`} />
           <Kv k="Exchange rates" v={fmtDate(h.exchange_rates_at)} /><Kv k="Media storage" v={h.storage_configured ? "Configured" : "Missing key"} />
+          {h.tracing && <><Kv k="Error tracing" v={h.tracing.enabled ? "Configured" : "Local only"} /><Kv k="Tracing provider" v={h.tracing.provider} /><Kv k="Delivery failures" v={h.tracing.delivery_failures} /></>}
           {h.jobs.map((j) => <Kv key={j.name} k={`Job: ${j.name}`} v={<span>{j.last_status || "pending"} · {fmtDate(j.last_run_at)}</span>} />)}</Card>
       </div>
       <Card title="Busiest routes" className="mt-6"><div className="space-y-1 text-xs">{h.http.routes.map((r) => <div key={r.route} className="flex justify-between"><span className="font-mono">{r.route}</span><span>{r.count} req · p95 {r.p95} ms</span></div>)}</div></Card>

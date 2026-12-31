@@ -2,7 +2,7 @@ import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { adminApi } from "@/lib/api";
-import { Journal, Content } from "./Site";
+import { Journal, Content, Settings } from "./Site";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
@@ -75,6 +75,27 @@ describe("Admin site pages", () => {
       policies: { privacy: "", terms: "" },
       home_sections: expect.objectContaining({ journal: true }),
     }));
+    await act(async () => root.unmount());
+    client.clear();
+  });
+
+  test("shows store timezones as a dropdown", async () => {
+    const settings = {
+      brand_name: "Printora", tagline: "", description: "", logo_media_id: null, whatsapp_number: "", email: "",
+      social: {}, base_currency: "INR", supported_currencies: ["INR", "USD"], geolocation_enabled: true,
+      fx_provider: "open.er-api.com", fx_refresh_hours: 12, manual_rates: {},
+      rounding: { mode: "whole", step: 1 }, tax_display: { mode: "none", note: "" },
+      timezone: "Asia/Kolkata", allow_discount_stacking: false, maintenance_mode: false, media_storage: "emergent",
+      seo: { title: "", description: "" },
+    };
+    jest.spyOn(adminApi, "get").mockResolvedValue({
+      data: { settings, rates: {}, rates_at: "2026-12-31T00:00:00Z", currencies: ["INR", "USD"], timezones: ["UTC", "Asia/Kolkata", "America/New_York"] },
+    });
+    const { container, root, client } = await mount(Settings);
+
+    const timezone = container.querySelector('[data-testid="admin-settings-timezone"]');
+    expect(timezone.tagName).toBe("SELECT");
+    expect(Array.from(timezone.options).map((option) => option.value)).toEqual(["UTC", "Asia/Kolkata", "America/New_York"]);
     await act(async () => root.unmount());
     client.clear();
   });

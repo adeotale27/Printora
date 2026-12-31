@@ -38,6 +38,31 @@ export default function Dashboard() {
           <Stat label="Abandoned briefs" value={d.analytics["custom_print.request_abandoned"] || 0} />
         </div>
       </Card>}
+      {d.operations && <Card title="Daily work queue" className="mt-6" action={<Link to="/admin/custom-requests" className="text-xs underline">Open all requests</Link>}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="admin-operations-summary">
+          <Link to="/admin/custom-requests?priority=urgent" aria-label="Show urgent custom-print requests"><Stat label="Urgent" value={d.operations.urgent_requests} testid="stat-urgent-requests" /></Link>
+          <Link to="/admin/custom-requests?unassigned=1" aria-label="Show unassigned custom-print requests"><Stat label="Unassigned" value={d.operations.unassigned_requests} testid="stat-unassigned-requests" /></Link>
+          <Link to="/admin/custom-requests?overdue=1" aria-label="Show overdue custom-print requests"><Stat label="Overdue" value={d.operations.overdue_requests} testid="stat-overdue-requests" /></Link>
+          <Stat label="Enquiry conversion" value={`${d.operations.conversion_rate}%`} testid="stat-conversion-rate" />
+          <Stat label="Brief abandonment" value={`${d.operations.abandonment_rate}%`} testid="stat-abandonment-rate" />
+        </div>
+      </Card>}
+      {d.work_queue && <Card title="Requests to review today" className="mt-6">
+        {d.work_queue.length ? <ul className="divide-y divide-line" data-testid="admin-daily-work-queue">
+          {d.work_queue.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+              <Link to="/admin/custom-requests" className="min-w-0 underline">
+                <span className="font-medium">{item.object_name}</span>
+                <span className="block text-xs text-charcoal/50">{item.reference} · {item.customer_name || "Customer"} · {fmtDate(item.created_at)}</span>
+              </Link>
+              <div className="flex items-center gap-2">
+                <Pill s={item.priority || "normal"} />
+                <Pill s={item.status} />
+              </div>
+            </li>
+          ))}
+        </ul> : <p className="text-sm text-charcoal/60">No active custom-print work is waiting.</p>}
+      </Card>}
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card title="Recent products" action={<Link to="/admin/products" className="text-xs underline">View all</Link>}>
           <ul className="space-y-3">{d.recent_products.map((p) => (

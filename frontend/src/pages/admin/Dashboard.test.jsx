@@ -29,6 +29,9 @@ describe("Admin dashboard", () => {
       enquiries: { total: 8, new: 2 },
       customers: 6,
       confirmed_revenue: [{ currency: "INR", amount_minor: 125000, orders: 2 }],
+      analytics: { "product.view": 40, "store.search": 12, "custom_print.request_submitted": 5, "custom_print.request_abandoned": 2 },
+      operations: { urgent_requests: 3, unassigned_requests: 4, overdue_requests: 2, conversion_rate: 25, abandonment_rate: 28.6 },
+      work_queue: [{ id: "r1", reference: "CP-TEST", object_name: "Desk organiser", customer_name: "Asha", status: "reviewing", priority: "urgent", created_at: "2026-12-29T12:00:00Z" }],
       recent_products: [{ id: "p1", name: "Stoneware vase", status: "published", base_price_minor: 25000, base_currency: "INR", images: [] }],
       recent_enquiries: [{ id: "e1", customer_name: "", product_name: "Stoneware vase", created_at: "2026-12-30T12:00:00Z", status: "new" }],
       recent_activity: [{ id: "a1", action: "Updated inventory", created_at: "2026-12-30T12:00:00Z" }],
@@ -41,6 +44,9 @@ describe("Admin dashboard", () => {
     expect(container.textContent).toContain("Stoneware vase");
     expect(container.textContent).toContain("Customer");
     expect(container.textContent).toContain("Updated inventory");
+    expect(container.querySelector('[data-testid="stat-urgent-requests"]').textContent).toContain("3");
+    expect(container.querySelector('[data-testid="stat-conversion-rate"]').textContent).toContain("25%");
+    expect(container.querySelector('[data-testid="admin-daily-work-queue"]').textContent).toContain("Desk organiser");
     await act(async () => root.unmount());
     client.clear();
   });

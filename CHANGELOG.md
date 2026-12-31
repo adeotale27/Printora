@@ -9,6 +9,10 @@ All notable changes follow [Keep a Changelog](https://keepachangelog.com) and se
 - Admin bulk request updates, priorities, assignments and quote-builder fields. **Why:** Help the studio process custom-print requests faster and consistently.
 - Verified product reviews, material and delivery guidance, sitemap/robots endpoints and product structured metadata. **Why:** Build customer trust and improve search discovery.
 - Privacy-safe analytics for searches, product views, request submissions and abandoned briefs, shown on the admin dashboard. **Why:** Surface the main conversion and usability signals without adding third-party tracking.
+- Admin daily work queue with urgent, overdue and unassigned custom-print counts plus conversion and abandonment rates. **Why:** Give admins a clear operational priority order.
+- Server and frontend error tracing, persistent error events, webhook delivery, and request-correlation IDs in the System health screen. **Why:** Detect and investigate production failures quickly without exposing secrets or payload data.
+- Keyboard skip navigation and accessible work-queue controls across admin pages. **Why:** Improve keyboard and screen-reader use.
+- Store timezone selection now uses a complete IANA timezone dropdown. **Why:** Prevent typos and make campaign, schedule and date configuration reliable.
 - First-party email/password accounts alongside optional Google sign-in. **Why:** Let customers use the store without a third-party identity service.
 - Concise, dated release notes in the admin area. **Why:** Make changes and their purpose easy to scan.
 - Frontend and backend coverage gates of at least 80%. **Why:** Catch regressions and keep new work testable.

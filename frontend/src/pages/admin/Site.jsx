@@ -114,7 +114,11 @@ export function Settings() {
             {s.rounding.mode === "custom" && <Field label="Step (units)"><Input type="number" min="0.01" step="0.01" value={s.rounding.step} onChange={(e) => set("rounding", { ...s.rounding, step: Number(e.target.value) })} /></Field>}
             <Field label="Tax display"><select className="admin-input" value={s.tax_display.mode} onChange={(e) => set("tax_display", { ...s.tax_display, mode: e.target.value })}><option value="none">Don't mention tax</option><option value="inclusive">Prices include tax</option><option value="exclusive">Prices exclude tax</option></select></Field>
             <Field label="Tax note (optional)"><Input value={s.tax_display.note} onChange={(e) => set("tax_display", { ...s.tax_display, note: e.target.value })} /></Field>
-            <Field label="Store timezone"><Input value={s.timezone} onChange={(e) => set("timezone", e.target.value)} /></Field>
+            <Field label="Store timezone" hint="Used for campaigns, schedules and date display.">
+              <select data-testid="admin-settings-timezone" className="admin-input" value={s.timezone} onChange={(e) => set("timezone", e.target.value)}>
+                {(data.timezones || [s.timezone]).map((zone) => <option key={zone} value={zone}>{zone.replace("_", " ")}</option>)}
+              </select>
+            </Field>
             <Field label="FX refresh (hours)"><Input type="number" min="1" value={s.fx_refresh_hours} onChange={(e) => set("fx_refresh_hours", Number(e.target.value))} /></Field></div>
           <Check label="Allow product discounts and campaigns to stack" checked={s.allow_discount_stacking} onChange={(v) => set("allow_discount_stacking", v)} /></div></Card>
         <Card title="Exchange rates" action={<button className="btn-line px-3 py-1.5 text-xs" onClick={refreshFx} data-testid="admin-settings-fx-refresh">Refresh now</button>}>
@@ -129,7 +133,7 @@ export function Settings() {
           <Field label="SEO description"><Textarea rows={2} value={s.seo?.description || ""} onChange={(e) => set("seo", { ...s.seo, description: e.target.value })} /></Field></div></Card>
         <Card title="Security"><div className="space-y-3">
           <Field label="Current password"><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
-          <Field label="New password" hint="12+ characters, upper and lower case, and a digit"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
+          <Field label="New password" hint="At least 8 characters, with upper and lower case letters and a digit"><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
           <div className="flex flex-wrap gap-2"><button className="btn-dark py-2" onClick={changePw} disabled={!pw.current_password || !pw.new_password}>Change password</button>
             <button className="btn-line py-2" onClick={logoutAll} data-testid="admin-logout-all-button">Log out of all devices</button></div></div></Card>
       </div>

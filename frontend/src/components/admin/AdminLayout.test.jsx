@@ -54,6 +54,8 @@ describe("admin navigation layout", () => {
     expect(container.querySelector('[data-testid="admin-current-email"]').textContent).toBe("admin@example.com");
     expect(container.textContent).toContain("Products workspace");
     expect(container.querySelectorAll('[data-testid^="admin-nav-"]')).toHaveLength(14);
+    expect(container.querySelector('a[href="#admin-main"]').textContent).toContain("Skip to admin content");
+    expect(container.querySelector("#admin-main").getAttribute("tabindex")).toBe("-1");
 
     await act(async () => container.querySelector('[aria-label="Open admin menu"]').click());
     const productLinks = [...document.querySelectorAll('[data-testid="admin-nav-products"]')];

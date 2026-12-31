@@ -243,6 +243,29 @@ def test_custom_print_reference_images_are_not_public(monkeypatch):
     assert error.value.status_code == 404
 
 
+def test_frontend_error_trace_is_persisted_without_raising(monkeypatch):
+    class FakeErrorEvents:
+        async def insert_one(self, document):
+            self.document = dict(document)
+
+    collection = FakeErrorEvents()
+    monkeypatch.setattr(public, "db", SimpleNamespace(error_events=collection))
+
+    result = asyncio.run(public.frontend_error(
+        public.FrontendErrorIn(
+            name="TypeError",
+            message="Cannot read properties",
+            path="/shop",
+            stack="TypeError at shop",
+        ),
+        SimpleNamespace(headers={"x-request-id": "trace-123"}, url=SimpleNamespace(path="/api/public/monitoring/frontend-error")),
+    ))
+
+    assert result["request_id"] == "trace-123"
+    assert collection.document["method"] == "BROWSER"
+    assert collection.document["path"] == "/shop"
+
+
 def test_account_address_save_sets_first_address_as_default(monkeypatch):
     class FakeUsers:
         async def update_one(self, query, operation):

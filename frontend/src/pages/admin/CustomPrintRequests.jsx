@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { API, adminApi, errMsg, fmtDate } from "@/lib/api";
@@ -97,9 +98,12 @@ function RequestPanel({ request, onUpdated }) {
 }
 
 export default function CustomPrintRequests() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [q, setQ] = useState("");
-  const [status, setStatus] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("");
+  const [status, setStatus] = useState(searchParams.get("status") || "");
+  const [priorityFilter, setPriorityFilter] = useState(searchParams.get("priority") || "");
+  const overdueFilter = searchParams.get("overdue") === "1";
+  const unassignedFilter = searchParams.get("unassigned") === "1";
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(null);
   const [checkedIds, setCheckedIds] = useState([]);
@@ -107,8 +111,8 @@ export default function CustomPrintRequests() {
   const [bulkPriority, setBulkPriority] = useState("");
   const [bulkAssignment, setBulkAssignment] = useState("");
   const query = useQuery({
-    queryKey: ["admin", "custom-print-requests", { q, status, priorityFilter, page }],
-    queryFn: () => adminApi.get("/custom-print-requests", { params: { q, status, priority: priorityFilter, page } }).then((response) => response.data),
+    queryKey: ["admin", "custom-print-requests", { q, status, priorityFilter, overdueFilter, unassignedFilter, page }],
+    queryFn: () => adminApi.get("/custom-print-requests", { params: { q, status, priority: priorityFilter, overdue: overdueFilter, unassigned: unassignedFilter, page } }).then((response) => response.data),
   });
   const refreshSelected = async (updated) => {
     const result = await query.refetch();
@@ -136,6 +140,8 @@ export default function CustomPrintRequests() {
       <div className="mb-4 flex flex-wrap gap-2">
         <input className="admin-input max-w-xs" placeholder="Search reference, object or customer" value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} data-testid="admin-custom-print-search" />
         <select className="admin-input w-auto" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)} aria-label="Filter by priority"><option value="">All priorities</option><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select>
+        <button type="button" aria-pressed={overdueFilter} onClick={() => { const next = new URLSearchParams(searchParams); overdueFilter ? next.delete("overdue") : next.set("overdue", "1"); setSearchParams(next); }} className={`rounded-full px-3 py-1.5 text-xs ${overdueFilter ? "bg-charcoal text-ivory" : "border border-line bg-white"}`}>Overdue</button>
+        <button type="button" aria-pressed={unassignedFilter} onClick={() => { const next = new URLSearchParams(searchParams); unassignedFilter ? next.delete("unassigned") : next.set("unassigned", "1"); setSearchParams(next); }} className={`rounded-full px-3 py-1.5 text-xs ${unassignedFilter ? "bg-charcoal text-ivory" : "border border-line bg-white"}`}>Unassigned</button>
         {[["", "All"], ...STATUSES].map(([value, label]) => <button key={value} onClick={() => { setStatus(value); setPage(1); }} className={`rounded-full px-3 py-1.5 text-xs ${status === value ? "bg-charcoal text-ivory" : "border border-line bg-white"}`}>
           {label}{value && query.data ? ` (${query.data.counts[value] || 0})` : ""}
         </button>)}

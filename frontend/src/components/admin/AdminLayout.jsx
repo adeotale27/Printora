@@ -40,6 +40,7 @@ export default function AdminLayout() {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex min-h-screen bg-ivory">
+      <a href="#admin-main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded bg-white px-3 py-2 text-charcoal">Skip to admin content</a>
       <aside className="sticky top-0 hidden h-screen w-64 shrink-0 lg:block"><Nav /></aside>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="left" className="w-72 border-none p-0 [&>button]:text-white [&>button]:opacity-90"><SheetTitle className="sr-only">Admin navigation</SheetTitle><Nav onNav={() => setOpen(false)} /></SheetContent>
@@ -49,7 +50,7 @@ export default function AdminLayout() {
           <button onClick={() => setOpen(true)} aria-label="Open admin menu" data-testid="admin-mobile-menu-button"><Menu className="h-5 w-5" /></button>
           <span className="font-display font-semibold">Printora Admin</span>
         </div>
-        <main className="p-4 sm:p-6 lg:p-10"><Outlet /></main>
+        <main id="admin-main" tabIndex="-1" className="p-4 sm:p-6 lg:p-10"><Outlet /></main>
       </div>
     </div>
   );

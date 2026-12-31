@@ -10,6 +10,8 @@ Use this for every feature, fix, refactor, dependency update, or data/model chan
 - [ ] For customer status or workflow changes, verify every public stage, terminal state, privacy check, admin status update and legacy-status alias.
 - [ ] For account features, verify customer ownership, empty states, address defaults, saved-product removal and cross-account data isolation.
 - [ ] For bulk/admin workflow changes, verify selection limits, no-op updates, status-history updates and assignee/quote validation.
+- [ ] For accessibility changes, test keyboard focus, skip links, accessible names, labels, contrast and reduced-motion behavior.
+- [ ] For monitoring changes, verify correlation IDs, no sensitive request bodies in traces, webhook failure handling and error-centre persistence.
 - [ ] For SEO, reviews or analytics, verify public privacy, published-only content, structured metadata and no personal data in event properties.
 - [ ] Check existing patterns and avoid introducing a second implementation of an existing helper.
 

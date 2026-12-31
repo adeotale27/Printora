@@ -1,4 +1,5 @@
 import "@/App.css";
+import { Component } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { CustomerAuthRoot } from "@/lib/customerAuth";
@@ -23,12 +24,49 @@ import CustomPrintRequests from "@/pages/admin/CustomPrintRequests";
 import { Campaigns, Coupons } from "@/pages/admin/Promotions";
 import { Journal as AdminJournal, Content, Settings } from "@/pages/admin/Site";
 import { Audit, System, Releases } from "@/pages/admin/Ops";
+import { api } from "@/lib/api";
+
+class MonitoringErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error, info) {
+    api.post("/public/monitoring/frontend-error", {
+      name: error?.name || "FrontendError",
+      message: error?.message || "An unexpected interface error occurred",
+      path: window.location.pathname,
+      stack: `${error?.stack || ""}\n${info?.componentStack || ""}`.slice(0, 4000),
+    }).catch(() => {});
+  }
+
+  render() {
+    if (this.state.failed) {
+      return (
+        <main className="flex min-h-screen items-center justify-center bg-ivory p-6 text-center" role="alert">
+          <div className="max-w-md">
+            <h1 className="font-serif text-4xl">Something went wrong.</h1>
+            <p className="mt-4 text-sm text-charcoal/65">The issue has been reported. Please refresh or return to the homepage.</p>
+            <button type="button" className="btn-dark mt-6" onClick={() => window.location.assign("/")}>Return home</button>
+          </div>
+        </main>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 const P = (el) => <RequireCustomer>{el}</RequireCustomer>;
 
 function App() {
   return (
-    <BrowserRouter>
+    <MonitoringErrorBoundary>
+      <BrowserRouter>
       <Routes>
         <Route
           element={
@@ -76,7 +114,8 @@ function App() {
         </Route>
       </Routes>
       <Toaster position="top-center" />
-    </BrowserRouter>
+      </BrowserRouter>
+    </MonitoringErrorBoundary>
   );
 }
 

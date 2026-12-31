@@ -1,6 +1,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { adminApi } from "@/lib/api";
 import { toast } from "sonner";
 import CustomPrintRequests from "./CustomPrintRequests";
@@ -25,7 +26,7 @@ const mountRequests = async () => {
   const root = createRoot(container);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  await act(async () => root.render(<QueryClientProvider client={client}><CustomPrintRequests /></QueryClientProvider>));
+  await act(async () => root.render(<MemoryRouter><QueryClientProvider client={client}><CustomPrintRequests /></QueryClientProvider></MemoryRouter>));
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   return { container, root, client };
 };

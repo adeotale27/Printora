@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
+import httpx
 
 from core.db import pct
 from core.util import now
@@ -79,6 +80,26 @@ async def record_error(db, entry: dict):
         await db.error_events.insert_one(dict(entry, created_at=now()))
     except Exception as exc:  # noqa: BLE001 - logged, never swallowed silently
         log.error("could not persist error event: %s", exc)
+    webhook = os.environ.get("ERROR_TRACING_WEBHOOK_URL", "").strip()
+    if webhook:
+        try:
+            async with httpx.AsyncClient(timeout=3) as client:
+                response = await client.post(webhook, json={
+                    "source": "printora",
+                    "event": "server_error",
+                    "request_id": entry.get("request_id"),
+                    "method": entry.get("method"),
+                    "path": entry.get("path"),
+                    "status": entry.get("status"),
+                    "error": entry.get("error"),
+                    "at": entry.get("at") or now().isoformat(),
+                })
+                if response.status_code >= 400:
+                    log.error("error tracing webhook rejected event: HTTP %s", response.status_code)
+                    metrics.events["tracing_delivery_failure"] += 1
+        except Exception as exc:
+            log.error("error tracing webhook delivery failed: %s", exc)
+            metrics.events["tracing_delivery_failure"] += 1
 
 
 class ObservabilityMiddleware(BaseHTTPMiddleware):

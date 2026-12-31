@@ -274,6 +274,8 @@ async def custom_print_requests(
     q: str = "",
     status: str = "",
     priority: str = "",
+    overdue: bool = False,
+    unassigned: bool = False,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
 ):
@@ -282,6 +284,11 @@ async def custom_print_requests(
         query["status"] = {"$in": ["approved", "accepted"]} if status == "approved" else status
     if priority in ("normal", "high", "urgent"):
         query["priority"] = priority
+    if overdue:
+        query["created_at"] = {"$lt": now() - timedelta(days=2)}
+        query["status"] = {"$nin": ["shipped", "closed"]}
+    if unassigned:
+        query["$or"] = [{"assigned_to": {"$exists": False}}, {"assigned_to": ""}, {"assigned_to": None}]
     if q:
         query["$or"] = [
             {"reference": safe_regex(q)},
@@ -563,7 +570,9 @@ class SettingsIn(BaseModel):
 async def get_settings_ep():
     s = await settings_svc.get_settings()
     rates, at = await fx.current_rates(s)
-    return {"settings": s, "rates": rates, "rates_at": at, "currencies": list(CURRENCIES)}
+    from zoneinfo import available_timezones
+    return {"settings": s, "rates": rates, "rates_at": at, "currencies": list(CURRENCIES),
+            "timezones": sorted(available_timezones())}
 
 
 @router.put("/settings")
@@ -605,6 +614,24 @@ async def dashboard():
     analytics = {}
     for name in analytics_names:
         analytics[name] = await db.analytics_events.count_documents({"name": name})
+    requests = db.custom_print_requests
+    two_days_ago = t - timedelta(days=2)
+    urgent_requests = await requests.count_documents({"priority": "urgent", "status": {"$nin": ["shipped", "closed"]}})
+    unassigned_requests = await requests.count_documents({"status": {"$nin": ["shipped", "closed"]},
+                                                           "$or": [{"assigned_to": {"$exists": False}}, {"assigned_to": ""}, {"assigned_to": None}]})
+    overdue_requests = await requests.count_documents({"created_at": {"$lt": two_days_ago},
+                                                        "status": {"$nin": ["shipped", "closed"]}})
+    work_queue = await requests.find(
+        {"status": {"$nin": ["shipped", "closed"]}},
+        {"_id": 0, "id": 1, "reference": 1, "object_name": 1, "customer_name": 1,
+         "status": 1, "priority": 1, "assigned_to": 1, "created_at": 1},
+    ).sort("created_at", 1).limit(8).to_list(8)
+    confirmed_enquiries = await db.enquiries.count_documents({"confirmed_sale": {"$ne": None}})
+    total_enquiries = await db.enquiries.count_documents({})
+    submitted_requests = analytics["custom_print.request_submitted"]
+    abandoned_requests = analytics["custom_print.request_abandoned"]
+    conversion_rate = round((confirmed_enquiries / total_enquiries) * 100, 1) if total_enquiries else 0
+    abandonment_rate = round((abandoned_requests / (submitted_requests + abandoned_requests)) * 100, 1) if submitted_requests + abandoned_requests else 0
     return clean({
         "products": {"total": await P.count_documents({}), "published": await P.count_documents({"status": "published"}),
                      "draft": await P.count_documents({"status": "draft"}), "archived": await P.count_documents({"status": "archived"}),
@@ -613,6 +640,14 @@ async def dashboard():
         "customers": await db.users.count_documents({}), "categories": await db.categories.count_documents({}),
         "confirmed_revenue": [{"currency": r["_id"], "amount_minor": r["total"], "orders": r["count"]} for r in rev],
         "analytics": analytics,
+        "operations": {
+            "urgent_requests": urgent_requests,
+            "unassigned_requests": unassigned_requests,
+            "overdue_requests": overdue_requests,
+            "conversion_rate": conversion_rate,
+            "abandonment_rate": abandonment_rate,
+        },
+        "work_queue": work_queue,
         "recent_enquiries": await db.enquiries.find({}, {"_id": 0, "id": 1, "reference": 1, "customer_name": 1, "product_name": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(6).to_list(6),
         "recent_products": await P.find({}, {"_id": 0, "id": 1, "name": 1, "status": 1, "updated_at": 1, "images": 1, "base_price_minor": 1, "base_currency": 1}).sort("updated_at", -1).limit(6).to_list(6),
         "recent_activity": await db.admin_activity_logs.find({}, {"_id": 0, "before": 0, "after": 0}).sort("created_at", -1).limit(8).to_list(8),
@@ -659,11 +694,20 @@ async def system_health():
     jobs = await db.background_jobs.find({}, {"_id": 0}).to_list(50)
     s = await settings_svc.get_settings()
     _, rates_at = await fx.current_rates(s)
-    return clean({"status": "healthy" if db_ok else "degraded", "database": {"connected": db_ok, "ping_ms": db_ms, **db_snapshot()},
+    http_snapshot = metrics.snapshot()
+    recent_errors = len([item for item in metrics.errors if item])
+    tracing = {
+        "enabled": bool(os.environ.get("ERROR_TRACING_WEBHOOK_URL")),
+        "provider": "Webhook",
+        "delivery_failures": metrics.events["tracing_delivery_failure"],
+    }
+    status = "healthy" if db_ok and recent_errors == 0 else "degraded"
+    return clean({"status": status, "database": {"connected": db_ok, "ping_ms": db_ms, **db_snapshot()},
                   "http": metrics.snapshot(),
                   "process": {"memory_mb": round(proc.memory_info().rss / 1e6, 1), "cpu_percent": proc.cpu_percent(interval=0.1),
                               "system_memory_percent": psutil.virtual_memory().percent, "python": platform.python_version()},
                   "jobs": jobs, "exchange_rates_at": rates_at,
+                  "tracing": tracing,
                   "storage_configured": storage_configured()})
 
 

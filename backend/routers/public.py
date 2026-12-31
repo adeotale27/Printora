@@ -9,6 +9,7 @@ from pydantic import BaseModel, EmailStr, Field
 from core.db import db, ping
 from core.security import rate_limit
 from core.util import clean, new_id, now, plain
+from core.observability import record_error
 from services import media
 from services.catalog import CURRENCY_COOKIE, card, categories_map, price_context, resolve_currency
 from services.customer_auth import SECURE, optional_customer
@@ -101,6 +102,29 @@ async def analytics_event(body: AnalyticsEventIn, request: Request):
         "created_at": now(),
     })
     return {"ok": True}
+
+
+class FrontendErrorIn(BaseModel):
+    name: str = Field(max_length=120)
+    message: str = Field(min_length=1, max_length=2000)
+    path: str = Field(default="", max_length=500)
+    stack: str = Field(default="", max_length=4000)
+
+
+@router.post("/public/monitoring/frontend-error", dependencies=[Depends(rate_limit("frontend-error", 20, 3600))])
+async def frontend_error(body: FrontendErrorIn, request: Request):
+    rid = plain(request.headers.get("x-request-id", ""), 64) or new_id()
+    await record_error(db, {
+        "request_id": rid,
+        "path": plain(body.path or request.url.path, 500),
+        "method": "BROWSER",
+        "status": 500,
+        "error": plain(body.name, 120),
+        "message": plain(body.message, 2000),
+        "stack": plain(body.stack, 4000),
+        "at": now().isoformat(),
+    })
+    return {"ok": True, "request_id": rid}
 
 
 @router.get("/public/home")
