@@ -67,6 +67,7 @@ def test_anonymous_can_browse_catalogue_and_prices(product):
 def test_customer_cannot_access_admin():
     assert httpx.get(BASE + "/admin/dashboard", headers=CUST).status_code == 401
     assert httpx.get(BASE + "/admin/products", headers={"Authorization": "Bearer fake"}).status_code == 401
+    assert httpx.get(BASE + "/admin/releases", headers=CUST).status_code == 401
 
 
 def test_admin_wrong_password_generic_error():

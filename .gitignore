@@ -101,4 +101,5 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+backend/.coverage*
 frontend/node_modules/.cache/default-development/2.pack

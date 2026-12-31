@@ -1,0 +1,48 @@
+# Change checklist
+
+Use this for every feature, fix, refactor, dependency update, or data/model change. Do not mark an item complete until it has been checked.
+
+## Before changing code
+
+- [ ] Read [README.md](../README.md) and [ARCHITECTURE.md](../ARCHITECTURE.md); inspect the relevant implementation, callers, and tests.
+- [ ] Trace the end-to-end path affected: React route/component → `/api` request → FastAPI router → service/storage/database, including auth boundaries.
+- [ ] Record the intended behavior, affected layers, compatibility constraints, and any migration or rollback requirement.
+- [ ] Check existing patterns and avoid introducing a second implementation of an existing helper.
+
+## While implementing
+
+- [ ] Add or update focused regression tests for each new behavior and its important invalid, empty, failure, and permission-denied cases.
+- [ ] Keep public browsing, customer-only actions, and admin-only operations on their intended access boundaries.
+- [ ] For UI changes, cover loading/error/empty/success states, keyboard use, responsive layouts, and accessible names.
+- [ ] For API/data changes, validate input, preserve API response contracts, update indexes/migrations/seeds as needed, and avoid logging secrets or personal data.
+- [ ] Update directly related documentation and examples; do not silently change unrelated behavior.
+
+## Version history
+
+- [ ] Keep the implementation in Git: use a descriptive branch and reviewable commit/PR; never treat the in-app summary as a substitute for source control.
+- [ ] Update [CHANGELOG.md](../CHANGELOG.md) with a brief dated entry: what changed and why. Use the format below so the admin release screen can display it.
+- [ ] Set/review the semantic version and deployment notes when preparing an actual release; do not assign a released version to unreleased work.
+
+```md
+## [Unreleased] - YYYY-MM-DD
+- **Changed:** One short user-visible or technical change. **Why:** The problem or benefit.
+```
+
+## Before merging or deploying
+
+- [ ] Run focused tests, then the relevant full regression suite; add tests rather than weakening a failing assertion.
+- [ ] Confirm **at least 80% line coverage separately for frontend and backend**. CI must fail below either threshold; do not exclude application code to inflate a score.
+- [ ] Run the frontend production build, backend lint/type or syntax checks, and `git diff --check`.
+- [ ] Review the final diff for secrets, unrelated edits, migrations, dependency/license changes, feature flags, observability, and deployment configuration.
+- [ ] Confirm the changelog note is visible only in the authenticated admin release view, and that rollback/recovery instructions are clear for risky changes.
+- [ ] Report test results and any remaining uncovered code or skipped tests honestly.
+
+## Architecture map
+
+- **Frontend:** React SPA under `frontend/src`; route composition is in `App.js`. Store and admin layouts are separate.
+- **API boundary:** browser calls use same-origin `/api`; deployment config proxies requests to FastAPI.
+- **Backend:** FastAPI routes under `backend/routers` delegate shared business logic to `backend/services`.
+- **Persistence/media:** MongoDB access is centralized in `backend/core/db.py`; media bytes use `backend/storage.py` and configured storage backends.
+- **Access control:** customer and administrator sessions are separate. Public catalogue reads are anonymous; private customer actions and admin routes must retain their respective guards in both UI and API.
+- **Background work:** `backend/jobs.py` owns scheduled work; seed functions in `backend/seed.py` are idempotent.
+- **Verification:** backend tests live in `backend/tests`; frontend Jest tests live beside source; GitHub Actions runs build, regression, and coverage checks.

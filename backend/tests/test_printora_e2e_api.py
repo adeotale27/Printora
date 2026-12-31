@@ -14,12 +14,11 @@ from dotenv import dotenv_values
 from PIL import Image
 
 ENV = {**dotenv_values(Path(__file__).parents[1] / ".env"), **os.environ}
-FE = dotenv_values("/app/frontend/.env")
-BASE_URL = FE["REACT_APP_BACKEND_URL"].rstrip("/")
+BASE_URL = ENV.get("TEST_API_URL", "http://localhost:8001").rstrip("/")
 API = BASE_URL + "/api"
-CREDS = open("/app/memory/test_credentials.md").read()
-ADMIN_EMAIL = re.search(r"Email:\s*(\S+)", CREDS).group(1)
-ADMIN_PW = re.search(r"Password:\s*(\S+)", CREDS).group(1)
+ADMIN_EMAIL = ENV.get("ADMIN_EMAIL", "")
+ADMIN_PW = ENV.get("ADMIN_BOOTSTRAP_PASSWORD", "")
+pytestmark = pytest.mark.skipif(not ADMIN_EMAIL or not ADMIN_PW, reason="integration credentials not configured")
 CUST = {"X-Test-Customer": ENV.get("CUSTOMER_TEST_TOKEN", ""), "X-Test-Customer-Id": "TEST_t1agent"}
 T = 60
 
@@ -28,6 +27,14 @@ def img(fmt="PNG", color=(120, 128, 101), size=(80, 60)):
     b = io.BytesIO()
     Image.new("RGB", size, color).save(b, fmt)
     return b.getvalue()
+
+
+def _enable_whatsapp(admin):
+    settings = admin.get(f"{API}/admin/settings", timeout=T).json()["settings"]
+    body = {k: v for k, v in settings.items() if k not in ("updated_at", "updated_by", "id", "key")}
+    response = admin.put(f"{API}/admin/settings", json=body | {"whatsapp_number": "+91 98765 43210"}, timeout=T)
+    assert response.status_code == 200, response.text
+    return lambda: admin.put(f"{API}/admin/settings", json=body, timeout=T)
 
 
 @pytest.fixture(scope="module")
@@ -211,7 +218,7 @@ def test_settings_persist_and_validate(admin):
         assert admin.put(f"{API}/admin/settings", json=body | {"manual_rates": {"USD": -1}}, timeout=T).status_code == 422
         assert admin.put(f"{API}/admin/settings", json=body | {"rounding": {"mode": "bogus"}}, timeout=T).status_code == 422
     finally:
-        admin.put(f"{API}/admin/settings", json=body | {"whatsapp_number": orig.get("whatsapp_number") or "+91 98765 43210"}, timeout=T)
+        admin.put(f"{API}/admin/settings", json=body, timeout=T)
 
 
 # ---- campaigns & coupons ----
@@ -249,27 +256,38 @@ class TestCustomer:
         assert requests.get(f"{API}/catalog/products/{product['slug']}", timeout=T).status_code == 200
 
     def test_prices_and_currency(self, admin, product):
-        r = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, headers=CUST, cookies={"printora_currency": "INR"}, timeout=T).json()
-        assert r["items"][0]["price"]["amount_minor"] == 250000
-        u = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, headers=CUST, cookies={"printora_currency": "USD"}, timeout=T).json()
-        assert u["currency"] == "USD" and u["items"][0]["price"]["currency"] == "USD"
-        body = admin.get(f"{API}/admin/products/{product['id']}", timeout=T).json()
-        b = {k: body[k] for k in ("name", "sku", "base_price_minor", "base_currency", "category_id", "stock", "colours", "status")}
-        assert admin.put(f"{API}/admin/products/{product['id']}", json=b | {"campaign_eligible": False, "regional_prices": [{"currency": "USD", "price_minor": 2999}]}, timeout=T).status_code == 200
-        u = requests.get(f"{API}/catalog/products/{body['slug']}", headers=CUST, cookies={"printora_currency": "USD"}, timeout=T).json()
-        assert u["price"]["amount_minor"] == 2999 and u["price"]["pricing_kind"] == "regional"
+        original_settings = admin.get(f"{API}/admin/settings", timeout=T).json()["settings"]
+        settings_body = {k: v for k, v in original_settings.items() if k not in ("updated_at", "updated_by", "id", "key")}
+        settings_body["manual_rates"] = {**(settings_body.get("manual_rates") or {}), "USD": 0.01}
+        try:
+            assert admin.put(f"{API}/admin/settings", json=settings_body, timeout=T).status_code == 200
+            r = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, headers=CUST, cookies={"printora_currency": "INR"}, timeout=T).json()
+            assert r["items"][0]["price"]["amount_minor"] == 250000
+            u = requests.get(f"{API}/catalog/products", params={"q": product["sku"]}, headers=CUST, cookies={"printora_currency": "USD"}, timeout=T).json()
+            assert u["currency"] == "USD" and u["items"][0]["price"]["currency"] == "USD"
+            body = admin.get(f"{API}/admin/products/{product['id']}", timeout=T).json()
+            b = {k: body[k] for k in ("name", "sku", "base_price_minor", "base_currency", "category_id", "stock", "colours", "status")}
+            assert admin.put(f"{API}/admin/products/{product['id']}", json=b | {"campaign_eligible": False, "regional_prices": [{"currency": "USD", "price_minor": 2999}]}, timeout=T).status_code == 200
+            u = requests.get(f"{API}/catalog/products/{body['slug']}", headers=CUST, cookies={"printora_currency": "USD"}, timeout=T).json()
+            assert u["price"]["amount_minor"] == 2999 and u["price"]["pricing_kind"] == "regional"
+        finally:
+            admin.put(f"{API}/admin/settings", json=settings_body | {"manual_rates": original_settings.get("manual_rates") or {}}, timeout=T)
 
     def test_enquiry_flow(self, admin, product):
-        key = "TEST-" + uuid.uuid4().hex
-        h = CUST | {"Idempotency-Key": key}
-        r = requests.post(f"{API}/enquiries", json={"product_id": product["id"], "quantity": 2, "message": "TEST hi & bye"}, headers=h, timeout=T)
-        assert r.status_code == 200, r.text
-        e = r.json()
-        assert e["status"] == "new" and e["whatsapp_url"].startswith("https://wa.me/")
-        assert " " not in e["whatsapp_url"] and "TEST hi & bye" in unquote(e["whatsapp_url"])
-        r2 = requests.post(f"{API}/enquiries", json={"product_id": product["id"], "quantity": 2}, headers=h, timeout=T)
-        assert r2.json()["id"] == e["id"]
-        assert "whatsapp_url" in r2.json(), "idempotent replay lacks whatsapp_url"
+        restore = _enable_whatsapp(admin)
+        try:
+            key = "TEST-" + uuid.uuid4().hex
+            h = CUST | {"Idempotency-Key": key}
+            r = requests.post(f"{API}/enquiries", json={"product_id": product["id"], "quantity": 2, "message": "TEST hi & bye"}, headers=h, timeout=T)
+            assert r.status_code == 200, r.text
+            e = r.json()
+            assert e["status"] == "new" and e["whatsapp_url"].startswith("https://wa.me/")
+            assert " " not in e["whatsapp_url"] and "TEST hi & bye" in unquote(e["whatsapp_url"])
+            r2 = requests.post(f"{API}/enquiries", json={"product_id": product["id"], "quantity": 2}, headers=h, timeout=T)
+            assert r2.json()["id"] == e["id"]
+            assert "whatsapp_url" in r2.json(), "idempotent replay lacks whatsapp_url"
+        finally:
+            restore()
 
     def test_admin_enquiry_lifecycle(self, admin, product):
         rev0 = admin.get(f"{API}/admin/dashboard", timeout=T).json()["confirmed_revenue"]

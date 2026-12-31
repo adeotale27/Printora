@@ -13,11 +13,11 @@ from dotenv import dotenv_values
 from PIL import Image
 
 ENV = {**dotenv_values(Path(__file__).parents[1] / ".env"), **os.environ}
-BASE_URL = dotenv_values("/app/frontend/.env")["REACT_APP_BACKEND_URL"].rstrip("/")
+BASE_URL = ENV.get("TEST_API_URL", "http://localhost:8001").rstrip("/")
 API = BASE_URL + "/api"
-CREDS = open("/app/memory/test_credentials.md").read()
-ADMIN_EMAIL = re.search(r"Email:\s*(\S+)", CREDS).group(1)
-ADMIN_PW = re.search(r"Password:\s*(\S+)", CREDS).group(1)
+ADMIN_EMAIL = ENV.get("ADMIN_EMAIL", "")
+ADMIN_PW = ENV.get("ADMIN_BOOTSTRAP_PASSWORD", "")
+pytestmark = pytest.mark.skipif(not ADMIN_EMAIL or not ADMIN_PW, reason="integration credentials not configured")
 CUST = {"X-Test-Customer": ENV.get("CUSTOMER_TEST_TOKEN", ""), "X-Test-Customer-Id": "TEST_t1iter2"}
 INR = {"printora_currency": "INR"}
 T = 60
@@ -65,6 +65,14 @@ def _new_product(admin, created, **kw):
     return r.json()
 
 
+def _enable_whatsapp(admin):
+    settings = admin.get(f"{API}/admin/settings", timeout=T).json()["settings"]
+    body = {k: v for k, v in settings.items() if k not in ("updated_at", "updated_by", "id", "key")}
+    response = admin.put(f"{API}/admin/settings", json=body | {"whatsapp_number": "+91 98765 43210"}, timeout=T)
+    assert response.status_code == 200, response.text
+    return lambda: admin.put(f"{API}/admin/settings", json=body, timeout=T)
+
+
 # ---- storefront demo data ----
 class TestStorefront:
     def test_shop_has_8_plus_products_with_images_colours(self, cust):
@@ -104,18 +112,22 @@ class TestStorefront:
 # ---- enquiry with WhatsApp phone ----
 class TestEnquiryPhone:
     def test_phone_saved_and_admin_sees_it(self, cust, admin):
-        p = cust.get(f"{API}/catalog/products/twist-vase", timeout=T).json()
-        key = uuid.uuid4().hex
-        body = {"product_id": p["id"], "quantity": 1, "options": {"colour": p["colours"][0]}, "message": "TEST_ enquiry", "phone": "+91 90000 00001"}
-        r = cust.post(f"{API}/enquiries", json=body, headers={"Idempotency-Key": key}, timeout=T)
-        assert r.status_code == 200, r.text
-        e = r.json()
-        assert e["customer_phone"] == "+91 90000 00001" and e["whatsapp_url"].startswith("https://wa.me/")
-        r2 = cust.post(f"{API}/enquiries", json=body, headers={"Idempotency-Key": key}, timeout=T)
-        assert r2.json()["id"] == e["id"] and r2.json()["whatsapp_url"] == e["whatsapp_url"]
-        lst = admin.get(f"{API}/admin/enquiries", params={"q": e["reference"]}, timeout=T).json()
-        items = lst["items"] if isinstance(lst, dict) else lst
-        assert any(i["id"] == e["id"] and i["customer_phone"] == "+91 90000 00001" for i in items)
+        restore = _enable_whatsapp(admin)
+        try:
+            p = cust.get(f"{API}/catalog/products/twist-vase", timeout=T).json()
+            key = uuid.uuid4().hex
+            body = {"product_id": p["id"], "quantity": 1, "options": {"colour": p["colours"][0]}, "message": "TEST_ enquiry", "phone": "+91 90000 00001"}
+            r = cust.post(f"{API}/enquiries", json=body, headers={"Idempotency-Key": key}, timeout=T)
+            assert r.status_code == 200, r.text
+            e = r.json()
+            assert e["customer_phone"] == "+91 90000 00001" and e["whatsapp_url"].startswith("https://wa.me/")
+            r2 = cust.post(f"{API}/enquiries", json=body, headers={"Idempotency-Key": key}, timeout=T)
+            assert r2.json()["id"] == e["id"] and r2.json()["whatsapp_url"] == e["whatsapp_url"]
+            lst = admin.get(f"{API}/admin/enquiries", params={"q": e["reference"]}, timeout=T).json()
+            items = lst["items"] if isinstance(lst, dict) else lst
+            assert any(i["id"] == e["id"] and i["customer_phone"] == "+91 90000 00001" for i in items)
+        finally:
+            restore()
 
     def test_bad_phone_and_bad_colour(self, cust):
         p = cust.get(f"{API}/catalog/products/twist-vase", timeout=T).json()

@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { adminApi, errMsg, fmtDate } from "@/lib/api";
 import { Card, PageHeader, Pill, Table } from "@/components/admin/ui";
+import { ReleaseNotes } from "@/components/admin/ReleaseNotes";
 
 export function Audit() {
   const [type, setType] = useState(""); const [page, setPage] = useState(1); const [open, setOpen] = useState(null);
@@ -77,7 +78,7 @@ export function Releases() {
         {!data.deployments.length ? <p className="text-sm text-charcoal/60" data-testid="admin-deployments-empty">No deployments recorded yet. They appear when scripts/deploy/deploy.sh reports a real result.</p> : (
           <Table head={["When", "Version", "Commit", "Status", "Notes", ""]}>{data.deployments.map((d) => <tr key={d.id}><td className="px-4 py-2 text-xs">{fmtDate(d.created_at)}</td><td className="px-4 py-2">{d.version}</td><td className="px-4 py-2 font-mono text-xs">{d.commit_sha?.slice(0, 10)}</td><td className="px-4 py-2"><Pill s={d.status === "succeeded" ? "ok" : d.status} /></td><td className="px-4 py-2 text-xs">{d.notes}</td><td className="px-4 py-2 text-xs">{d.status === "succeeded" && <button className="underline" onClick={() => rollback(d)}>Roll back to this</button>}</td></tr>)}</Table>)}
       </Card>
-      <Card title="Changelog" className="mt-6"><pre className="max-h-96 overflow-auto whitespace-pre-wrap text-xs" data-testid="admin-changelog">{data.changelog || "CHANGELOG.md not found."}</pre></Card>
+      <ReleaseNotes changelog={data.changelog} />
     </div>
   );
 }

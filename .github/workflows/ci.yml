@@ -17,7 +17,7 @@ jobs:
       APP_ENV: test
       COOKIE_SECURE: "false"
       CORS_ORIGINS: http://localhost:3000
-      ADMIN_EMAIL: ci-admin@printora.test
+      ADMIN_EMAIL: ci-admin@example.com
       ADMIN_BOOTSTRAP_PASSWORD: CiOnly-Passw0rd-123
       CUSTOMER_TEST_TOKEN: ci-only-test-token-0123456789abcdef
     steps:
@@ -29,13 +29,29 @@ jobs:
         run: ruff check backend --select E9,F63,F7,F82
       - name: Unit tests
         working-directory: backend
-        run: python -m pytest tests/test_pricing.py tests/test_units.py -n 0
+        run: python -m pytest tests/test_pricing.py tests/test_units.py tests/test_release_info.py tests/test_admin_recovery.py tests/test_customer_email_auth.py tests/test_custom_print_requests.py tests/test_storage.py -n 0 --cov=core --cov=routers --cov=services --cov=storage --cov=jobs --cov=seed --cov=server --cov-report=term-missing:skip-covered
       - name: Integration tests
         working-directory: backend
         run: |
-          uvicorn server:app --port 8001 > /tmp/api.log 2>&1 &
+          set -euo pipefail
+          coverage run --source=core,routers,services,storage,jobs,seed,server --parallel-mode -m uvicorn server:app --port 8001 > /tmp/api.log 2>&1 &
+          API_PID=$!
+          cleanup() {
+            kill -INT "$API_PID" 2>/dev/null || true
+            wait "$API_PID" || true
+          }
+          trap cleanup EXIT
           for i in $(seq 1 30); do curl -sf localhost:8001/api/health/ready && break; sleep 1; done
-          python -m pytest tests/test_api.py -n 0 -k "not five_image and not fake_image" || (cat /tmp/api.log; exit 1)
+          for i in $(seq 1 60); do
+            if curl -sf "localhost:8001/api/catalog/products?page_size=48" | python -c 'import json,sys; items=json.load(sys.stdin)["items"]; twist=next((p for p in items if p["slug"] == "twist-vase"), None); sys.exit(0 if len(items) >= 8 and twist and twist["image_count"] >= 2 else 1)'; then break; fi
+            sleep 1
+          done
+          python -m pytest tests -n 0 --cov=core --cov=routers --cov=services --cov=storage --cov=jobs --cov=seed --cov=server --cov-append --cov-report=term-missing:skip-covered || { cat /tmp/api.log; exit 1; }
+          kill -INT "$API_PID" 2>/dev/null || true
+          wait "$API_PID" || true
+          trap - EXIT
+          python -m coverage combine
+          python -m coverage report --fail-under=80
       - name: Dependency scan
         run: pip-audit -r backend/requirements.txt || true
 
@@ -50,6 +66,9 @@ jobs:
       - run: yarn build
         working-directory: frontend
         env: { REACT_APP_BACKEND_URL: "https://example.invalid", CI: "false" }
+      - name: Frontend regression tests and coverage
+        run: yarn test:coverage
+        working-directory: frontend
       - run: yarn audit --level high || true
         working-directory: frontend
 

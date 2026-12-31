@@ -1,6 +1,11 @@
 # Changelog
 All notable changes follow [Keep a Changelog](https://keepachangelog.com) and semantic versioning. Each release is tagged `vX.Y.Z` in Git.
 
+## [Unreleased] - 2026-12-31
+- **Changed:** Added short dated change notes to the admin release screen. **Why:** Admins can see what changed and why without scanning full commit history.
+- **Changed:** Added mobile storefront navigation and compact shopping controls. **Why:** Make browsing and key actions easier on phone screens.
+- **Changed:** Added frontend and backend coverage reporting with focused release-history regression tests. **Why:** Catch regressions and expose uncovered code instead of relying on builds alone.
+
 ## [0.2.0] - 2026-12-29
 ### Added
 - Demo catalogue: 8 published sample objects, each with 2–3 photos and colour options; product discounts, an active "Winter Studio Sale" campaign (20% on Planters and Home Decor), coupon WELCOME10 and a Journal article.

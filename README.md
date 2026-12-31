@@ -79,7 +79,7 @@ See `backend/.env.example` and `frontend/.env.example`. Every variable has a des
 | Production backend | `uvicorn server:app --host 127.0.0.1 --port $PORT --workers 2` (see docs/DEPLOYMENT.md) |
 
 ## Documentation
-[ARCHITECTURE.md](ARCHITECTURE.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/DATABASE.md](docs/DATABASE.md) · [docs/API.md](docs/API.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/DEPLOYMENT-VERCEL.md](docs/DEPLOYMENT-VERCEL.md) · [docs/BACKUP-RECOVERY.md](docs/BACKUP-RECOVERY.md) · [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
+[ARCHITECTURE.md](ARCHITECTURE.md) · [Change checklist](docs/CHANGE-CHECKLIST.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [docs/DATABASE.md](docs/DATABASE.md) · [docs/API.md](docs/API.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/DEPLOYMENT-VERCEL.md](docs/DEPLOYMENT-VERCEL.md) · [docs/BACKUP-RECOVERY.md](docs/BACKUP-RECOVERY.md) · [docs/ADMIN-GUIDE.md](docs/ADMIN-GUIDE.md) · [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
 
 ## Troubleshooting
 - **Admin login says "Too many failed attempts":** the account is locked for 15 minutes after 5 failures.

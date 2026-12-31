@@ -64,7 +64,32 @@
   "scripts": {
     "start": "craco start",
     "build": "craco build",
-    "test": "craco test"
+    "test": "craco test",
+    "test:coverage": "craco test --coverage --watchAll=false --runInBand"
+  },
+  "jest": {
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    },
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}",
+      "!src/index.js"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "lines": 80
+      },
+      "./src/components/admin/ReleaseNotes.jsx": {
+        "statements": 100,
+        "functions": 100,
+        "lines": 100
+      },
+      "./src/lib/releaseNotes.js": {
+        "statements": 100,
+        "functions": 100,
+        "lines": 100
+      }
+    }
   },
   "browserslist": {
     "production": [
